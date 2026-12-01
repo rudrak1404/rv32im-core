@@ -1,0 +1,16 @@
+CACHED=0 BPRED=0
+test      result     cycles   instret    cpi  note
+loop_sum  PASS       105127     65890  1.595  
+
+CACHED=0 BPRED=1
+test      result     cycles   instret    cpi  note
+loop_sum  PASS        79139     65890  1.201  
+
+CACHED=1 BPRED=0
+test      result     cycles   instret    cpi  note
+loop_sum  PASS       105994     65890  1.609  
+
+CACHED=1 BPRED=1
+test      result     cycles   instret    cpi  note
+loop_sum  PASS        80006     65890  1.214  
+

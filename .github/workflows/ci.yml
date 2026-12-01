@@ -1,0 +1,27 @@
+name: ci
+
+on: [push, pull_request]
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y verilator gcc-riscv64-unknown-elf python3 make
+      - name: Fetch test suites
+        run: bash scripts/fetch_deps.sh
+      - name: Lint
+        run: make lint BUILD=build
+      - name: Unit tests
+        run: make unit BUILD=build
+      - name: riscv-tests, directed and core-specific tests (caches, predictor)
+        run: make isa directed hw BUILD=build
+      - name: Same with the AXI slave stalling 50 % of the time
+        run: make isa directed hw BUILD=build RESULTS=build/stall SIMARGS="+axi_stall=50 +axi_seed=1"
+      - name: Same with 4-line caches
+        run: make isa directed hw BUILD=build RESULTS=build/tiny ICACHE=64 DCACHE=64
+      - name: Same without caches (the formal configuration)
+        run: make isa directed hw BUILD=build RESULTS=build/tcm CACHED=0

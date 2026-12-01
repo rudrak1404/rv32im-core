@@ -1,0 +1,5 @@
+test  result     cycles   instret    cpi  note
+hpm   PASS         1153       192  6.005  
+mmio  PASS         1057       148  7.142  
+
+2 passed, 0 failed, 0 skipped, 2 total

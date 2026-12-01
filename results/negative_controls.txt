@@ -1,0 +1,21 @@
+mutant                       result    detail
+no_load_use_stall            KILLED    27 tests, e.g. counters, load_use, memsys
+fwd_priority_swapped         KILLED    72 tests, e.g. branch, counters, fwd
+no_operand_refresh_in_hold   KILLED    62 tests, e.g. branch, counters, fwd
+store_not_killed_by_trap     KILLED    1 tests, e.g. trap
+branch_shadow_not_flushed    KILLED    72 tests, e.g. branch, counters, fwd
+no_regfile_bypass            KILLED    52 tests, e.g. branch, counters, fwd
+mul_not_late                 KILLED    5 tests, e.g. muldiv, rv32um-p-mul, rv32um-p-mulh
+div_by_zero_sign             KILLED    1 tests, e.g. rv32um-p-div
+mepc_off_by_4                KILLED    6 tests, e.g. trap, rv32mi-p-illegal, rv32mi-p-lh-misaligned
+x0_write_enabled             KILLED    72 tests, e.g. branch, counters, fwd
+mispredict_checked_against_pc4 KILLED    43 tests, e.g. branch, memsys, hpm
+dcache_store_hit_not_written KILLED    8 tests, e.g. fwd, muldiv, trap
+dcache_tag_ignored           KILLED    1 tests, e.g. memsys
+dcache_fill_words_swapped    KILLED    21 tests, e.g. fwd, load_use, memsys
+write_buffer_overflow        KILLED    1 tests, e.g. memsys
+icache_tag_ignored           KILLED    3 tests, e.g. rv32ui-p-fence_i, rv32ui-p-ld_st, rv32ui-p-st_ld
+icache_not_flushed_by_fence_i KILLED    1 tests, e.g. rv32ui-p-fence_i
+read_overtakes_write_buffer  KILLED    1 tests, e.g. mmio
+
+18 of 18 mutants killed, 0 survived, 0 errors

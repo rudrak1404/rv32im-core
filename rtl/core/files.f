@@ -1,0 +1,16 @@
+rtl/core/rv_pkg.sv
+rtl/core/rv_decoder.sv
+rtl/core/rv_regfile.sv
+rtl/core/rv_alu.sv
+rtl/core/rv_branch.sv
+rtl/core/rv_store_align.sv
+rtl/core/rv_load_align.sv
+rtl/core/rv_mul.sv
+rtl/core/rv_div.sv
+rtl/core/rv_csr.sv
+rtl/core/rv_bpred.sv
+rtl/core/rv_core.sv
+rtl/mem/rv_icache.sv
+rtl/mem/rv_dcache.sv
+rtl/mem/rv_axi_master.sv
+rtl/rv_top.sv

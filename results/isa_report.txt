@@ -1,0 +1,69 @@
+test                       result     cycles   instret    cpi  note
+rv32mi-p-breakpoint        SKIP            0         0      -  assumes the Sdtrig CSRs exist; this core has no triggers, so tselect traps as illegal
+rv32mi-p-csr               PASS         1073       163  6.583  
+rv32mi-p-illegal           PASS          851       114  7.465  
+rv32mi-p-instret_overflow  PASS          720       103  6.990  
+rv32mi-p-lh-misaligned     PASS          775       113  6.858  
+rv32mi-p-lw-misaligned     PASS          953       171  5.573  
+rv32mi-p-ma_addr           PASS         1371       303  4.525  
+rv32mi-p-ma_fetch          PASS         1093       228  4.794  
+rv32mi-p-mcsr              PASS          697        96  7.260  
+rv32mi-p-pmpaddr           SKIP            0         0      -  no PMP (spec: machine mode only, no PMP)
+rv32mi-p-sbreak            PASS          713       103  6.922  
+rv32mi-p-scall             PASS          644        93  6.925  
+rv32mi-p-sh-misaligned     PASS          838       121  6.926  
+rv32mi-p-shamt             PASS          709       103  6.883  
+rv32mi-p-sw-misaligned     PASS         1027       175  5.869  
+rv32mi-p-zicntr            PASS          949       145  6.545  
+rv32ui-p-add               PASS         2419       501  4.828  
+rv32ui-p-addi              PASS         1497       278  5.385  
+rv32ui-p-and               PASS         2369       521  4.547  
+rv32ui-p-andi              PASS         1266       234  5.410  
+rv32ui-p-auipc             PASS          694        94  7.383  
+rv32ui-p-beq               PASS         1683       327  5.147  
+rv32ui-p-bge               PASS         1821       345  5.278  
+rv32ui-p-bgeu              PASS         1897       370  5.127  
+rv32ui-p-blt               PASS         1683       327  5.147  
+rv32ui-p-bltu              PASS         1759       352  4.997  
+rv32ui-p-bne               PASS         1687       327  5.159  
+rv32ui-p-fence_i           PASS         1249       332  3.762  
+rv32ui-p-jal               PASS          712        91  7.824  
+rv32ui-p-jalr              PASS          962       151  6.371  
+rv32ui-p-lb                PASS         1510       289  5.225  
+rv32ui-p-lbu               PASS         1510       289  5.225  
+rv32ui-p-ld_st             PASS         6063       999  6.069  
+rv32ui-p-lh                PASS         1577       305  5.170  
+rv32ui-p-lhu               PASS         1603       314  5.105  
+rv32ui-p-lui               PASS          735       101  7.277  
+rv32ui-p-lw                PASS         1642       319  5.147  
+rv32ui-p-ma_data           SKIP            0         0      -  misaligned loads/stores trap by design (spec: no hardware misaligned access)
+rv32ui-p-or                PASS         2408       524  4.595  
+rv32ui-p-ori               PASS         1290       241  5.353  
+rv32ui-p-sb                PASS         2362       490  4.820  
+rv32ui-p-sh                PASS         2551       543  4.698  
+rv32ui-p-simple            PASS          573        77  7.442  
+rv32ui-p-sll               PASS         2560       529  4.839  
+rv32ui-p-slli              PASS         1513       277  5.462  
+rv32ui-p-slt               PASS         2362       495  4.772  
+rv32ui-p-slti              PASS         1492       273  5.465  
+rv32ui-p-sltiu             PASS         1492       273  5.465  
+rv32ui-p-sltu              PASS         2362       495  4.772  
+rv32ui-p-sra               PASS         2651       548  4.838  
+rv32ui-p-srai              PASS         1562       292  5.349  
+rv32ui-p-srl               PASS         2630       542  4.852  
+rv32ui-p-srli              PASS         1556       286  5.441  
+rv32ui-p-st_ld             PASS         3061       519  5.898  
+rv32ui-p-sub               PASS         2377       493  4.822  
+rv32ui-p-sw                PASS         2614       550  4.753  
+rv32ui-p-xor               PASS         2405       523  4.598  
+rv32ui-p-xori              PASS         1309       243  5.387  
+rv32um-p-div               PASS         1097       132  8.311  
+rv32um-p-divu              PASS         1183       133  8.895  
+rv32um-p-mul               PASS         2364       495  4.776  
+rv32um-p-mulh              PASS         2364       495  4.776  
+rv32um-p-mulhsu            PASS         2364       495  4.776  
+rv32um-p-mulhu             PASS         2364       495  4.776  
+rv32um-p-rem               PASS         1097       132  8.311  
+rv32um-p-remu              PASS         1097       132  8.311  
+
+63 passed, 0 failed, 3 skipped, 66 total
