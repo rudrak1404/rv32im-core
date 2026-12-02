@@ -1,0 +1,20 @@
+formal negative controls: 16 of 18 mutants with a proof killed (0 without a proof)
+
+no_load_use_stall                  KILLED    failing: reg_ch0
+fwd_priority_swapped               KILLED    failing: reg_ch0
+no_operand_refresh_in_hold         KILLED    failing: reg_ch0
+store_not_killed_by_trap           KILLED    failing: bus_dmem_ch0
+branch_shadow_not_flushed          KILLED    failing: pc_fwd_ch0
+no_regfile_bypass                  KILLED    failing: reg_ch0
+mul_not_late                       KILLED    failing: reg_ch0
+div_by_zero_sign                   SURVIVED  timed out: bus_dmem_ch0 reg_ch0
+mepc_off_by_4                      SURVIVED  timed out: bus_dmem_ch0 reg_ch0
+x0_write_enabled                   KILLED    failing: insn_add_ch0 insn_addi_ch0 reg_ch0
+mispredict_checked_against_pc4     KILLED    failing: pc_fwd_ch0
+dcache_store_hit_not_written       KILLED    failing: dcache_bounded
+dcache_tag_ignored                 KILLED    failing: dcache_bounded
+dcache_fill_words_swapped          KILLED    failing: dcache_bounded
+write_buffer_overflow              KILLED    failing: dcache_bounded
+icache_tag_ignored                 KILLED    failing: icache_bounded
+icache_not_flushed_by_fence_i      KILLED    failing: icache_bounded
+read_overtakes_write_buffer        KILLED    failing: axi_master_safety axi_master_bounded

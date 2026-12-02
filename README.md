@@ -6,7 +6,7 @@ mode only, with full forwarding, precise exceptions, a branch predictor
 performance counters and an RVFI retire port. The specification is in
 docs/spec.md and the verification plan in docs/verification_plan.md.
 
-## Status (2026-11-30)
+## Status (2026-12-02)
 
 Unless a row says otherwise, results are for the system configuration: core,
 2 KB I-cache, 2 KB D-cache and AXI4-Lite, with the branch predictor on.
@@ -25,7 +25,9 @@ Unless a row says otherwise, results are for the system configuration: core,
 | Other configurations: no caches, no predictor, 64-byte caches, AXI stalls of 30-80 % | riscv-tests, directed and core-specific tests all pass in each |
 | Negative controls (injected bugs) | 18 of 18 caught (10 pipeline, 8 predictor/cache/bus) |
 | Performance (tests/perf/loop_sum.S) | CPI 1.61 without the predictor, 1.21 with it (25 % fewer cycles); the caches add about 1 % |
-| Formal (riscv-formal) | Waiting for SymbiYosys |
+| Formal: riscv-formal on the core (make formal) | 57 of 57 checks pass (results/formal_report.txt): all 37 instructions, PC continuity, uniqueness, causality, illegal instruction, liveness, hang, both bus checks and cover at depth 20, and the register check at depth 15 (5 hours; at depth 20 it has not finished in 7 hours) |
+| Formal: memory system (make sva) | Proved for every reachable state: the AXI4-Lite master keeps the AXI rules and never reads while a store is in flight or buffered; the D-cache returns every load's program-order value; the I-cache keeps the FENCE.I contract (both caches at 4 lines and at 2 KB) |
+| Planted bugs against the proofs | 16 of 18 caught (results/formal_mutants.txt); the 2 survivors are outside the proofs on purpose (divider arithmetic, CSR values) and simulation catches them |
 | Generic synthesis (sv2v + Yosys, no cell library) | Core: 35,956 cells, about 6,900 flip-flops. With caches: 116,221 cells, about 46,000 flip-flops (cache arrays in flip-flops) |
 | Place and route, timing, power | Waiting for OpenROAD-flow-scripts |
 
@@ -50,9 +52,18 @@ From the repository root, in Linux or WSL:
     make random SEEDS=1000         # random programs compared with Spike
     make compliance                # riscv-arch-test through RISCOF
     make perf                      # tests/perf in the four configurations
+    make formal                    # riscv-formal on the core (57 checks, hours)
+    make sva                       # memory-system proofs (minutes)
+    python3 scripts/formal_mutants.py --work /tmp/fm --report results/formal_mutants.txt
 
-The tools go to ~/riscv-tools (about 142 MB, plus the apt package
+The tools go to ~/riscv-tools (about 157 MB, plus the apt package
 device-tree-compiler). bash ~/riscv-tools/uninstall.sh removes all of it.
+
+make formal FORMAL_CHECKS="insn_add_ch0 reg_ch0" runs only the named checks.
+The four divide checks take 30 to 60 minutes each, PC continuity and the
+fetch-bus check 13 to 22 minutes, the rest about 2 minutes or less: about an
+hour in all with FORMAL_JOBS=6, not counting the register and data-bus checks
+(5 hours or more each).
 
 Configuration, on any target:
 
@@ -80,16 +91,16 @@ with Spike.
 ## Tools
 
 Installed and used: Verilator 5.032, riscv64-unknown-elf-gcc 14.2 (rv32im
-multilib), Python 3, sv2v 0.0.13, Yosys 0.52, Icarus Verilog 12 (for
-gate-level simulation later), Spike (commit 7df94dc), RISCOF 1.25.3 and
-riscv-arch-test 3.10.0 (the last three in ~/riscv-tools).
+multilib), Python 3, sv2v 0.0.13, Yosys 0.52 (with ABC), Icarus Verilog 12
+(for gate-level simulation later), and in ~/riscv-tools: Spike (commit
+7df94dc), RISCOF 1.25.3, riscv-arch-test 3.10.0, SymbiYosys 0.52, yices 2.8.0
+and riscv-formal (commit c992aa6).
 
 Still needed for the next steps:
 
 | Tool | For |
 | --- | --- |
 | riscv-dv | constrained-random instruction streams |
-| SymbiYosys + solvers | riscv-formal |
 | OpenROAD-flow-scripts | place and route, timing, power |
 | A commercial simulator (lab license) | UVM and coverage |
 
@@ -105,5 +116,6 @@ Still needed for the next steps:
     tests/perf/      performance workloads
     scripts/         test runners, lockstep, negative controls, setup
     verif/riscof/    RISCOF plugins (this core and Spike)
+    verif/formal/    riscv-formal wrapper and checks; sva/ memory-system proofs
     docs/            spec, verification plan, bug log, timing log
     results/         reports from the last run

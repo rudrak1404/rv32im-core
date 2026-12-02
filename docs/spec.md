@@ -180,7 +180,18 @@ convention (define RISCV_FORMAL_ALIGNED_MEM for riscv-formal): `rvfi_mem_addr`
 is word aligned, masks select byte lanes, data is lane-aligned. Unused source
 registers report address 0 and data 0. A trapped instruction retires with
 `rvfi_trap = 1`, `rd_addr = 0`, empty masks and `pc_wdata` = trap vector. The
-first instruction after a trap has `rvfi_intr = 1`.
+first instruction after a trap has `rvfi_intr = 1`. The port has no CSR
+signals (rvfi_csr_*) yet.
+
+Formal-only code in the RTL, compiled only by make formal and make sva (no
+effect on simulation or synthesis):
+
+| Define | File | Effect |
+| --- | --- | --- |
+| RISCV_FORMAL_ALTOPS | rv_mul.sv, rv_div.sv | results replaced by riscv-formal's stand-in formulas; the divider runs 4 iterations |
+| RV_FORMAL_FREE_PRED | rv_bpred.sv | the prediction is a free input every cycle |
+| RV_DCACHE_FORMAL | rv_dcache.sv | data-integrity model for one symbolic address, and the helper invariants for the induction |
+| RV_ICACHE_FORMAL | rv_icache.sv | FENCE.I model for one symbolic address, and the helper invariants |
 
 ## 8. Reference model and known differences
 

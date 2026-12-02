@@ -1,0 +1,38 @@
+# rv_icache proofs (make sva). 4-line configuration, except full.
+#   safety   I1-I2 and the helper invariants, unbounded (k-induction)
+#   full     the same for the 2 KB cache used in rv_top
+#   bounded  everything for every run of up to 16 cycles from reset (BMC;
+#            used by scripts/formal_mutants.py)
+#   cover    the interesting situations are reachable (no vacuous proof)
+
+[tasks]
+safety
+full
+bounded
+cover
+
+[options]
+safety: mode prove
+safety: depth 4
+full: mode prove
+full: depth 4
+bounded: mode bmc
+bounded: depth 16
+cover: mode cover
+cover: depth 30
+
+[engines]
+safety: smtbmc yices
+full: smtbmc yices
+bounded: smtbmc yices
+cover: smtbmc yices
+
+[script]
+full: read -define ICACHE_FULL_SIZE
+read -formal rv_icache.v
+read -formal icache_formal.sv
+prep -top icache_formal
+
+[files]
+rv_icache.v
+icache_formal.sv

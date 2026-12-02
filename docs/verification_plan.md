@@ -1,7 +1,7 @@
 # Verification plan
 
 Eight layers, each catching bugs the one before it misses. Layer 8 tests the
-testbench itself. Status as of 2026-11-30, for the system configuration
+testbench itself. Status as of 2026-12-02, for the system configuration
 (core + caches + AXI4-Lite, predictor on) unless stated.
 
 | # | Layer | Command | Status |
@@ -12,8 +12,8 @@ testbench itself. Status as of 2026-11-30, for the system configuration
 | 4 | Lockstep with Spike | make lockstep | Done: 72 of 73 programs match per instruction (21,462 instructions), 1 known spec difference; same with caches off and with 50 % AXI stalls |
 | 5 | Constrained-random programs | make random | Done: 1,000 of 1,000 programs match Spike (409,709 instructions) with the AXI slave stalling 40 % of the time; also 1,000 of 1,000 on the core before the caches. riscv-dv later |
 | 6 | UVM and coverage | make uvm | Needs a commercial simulator license |
-| 7 | Formal | make formal | Needs SymbiYosys (or JasperGold). RVFI port is in place |
-| 8 | Mutation testing | make negctl, later make mutation | 18 of 18 hand-made mutants killed (10 pipeline, 8 predictor/cache/bus); scripted campaign of about 100 later |
+| 7 | Formal | make formal, make sva | riscv-formal: 57 of 57 checks pass, 56 at depth 20 and reg at depth 15. Memory system: AXI master, D-cache and I-cache proved for every reachable state |
+| 8 | Mutation testing | make negctl, scripts/formal_mutants.py, later make mutation | 18 of 18 hand-made mutants killed by simulation; 16 of 18 by the proofs (the 2 survivors are outside the proofs on purpose); scripted campaign of about 100 later |
 
 ## Layer 1: unit tests
 
@@ -125,11 +125,110 @@ the run if:
 These checks were added after a negative control showed that stale operand
 values in the retire trace were otherwise invisible (see bug_log.md).
 
+## Layer 7: formal
+
+Two sets of proofs, both with SymbiYosys (scripts/install_tools.sh installs
+it with yices and riscv-formal into ~/riscv-tools).
+
+### riscv-formal on the core (make formal)
+
+verif/formal/wrapper.sv puts rv_core, the core alone, into riscv-formal.
+Every value the core reads from outside is free in every cycle: instruction
+words, load data, both memories' wait states and the cache-miss events. So the
+checks hold for any program, any memory contents and any stall pattern.
+verif/formal/checks.cfg lists the checks.
+
+| Check | Proves, for the instruction retiring in the check cycle |
+| --- | --- |
+| insn_* (37, rv32im) | result, destination, next PC, memory address, data and byte lanes match riscv-formal's model of that instruction, and it traps exactly when the model does |
+| reg | each source operand reported on RVFI is the value last written to that register |
+| pc_fwd, pc_bwd | each instruction's PC is the previous one's next PC |
+| unique, causal, causal_mem | no instruction retires twice; nothing retires before what it depends on; a store is visible to the loads after it |
+| ill | an all-zero instruction traps without side effects |
+| liveness, hang | with memories that stall at most 2 cycles in a row, the next instruction always retires |
+| bus_imem | each instruction retires with the word memory holds at its PC (fetch channel of the wrapper) |
+| bus_dmem | memory traffic matches the retired instructions: every load reads what the older retired stores wrote, so no store from an instruction that never retires reaches memory |
+| cover | each kind of instruction, a trap and a trap-handler entry can retire within the depth (no vacuous pass) |
+
+Simplifications, each sound for what it is used for:
+
+- RISCV_FORMAL_ALTOPS: the multiplier and divider return riscv-formal's
+  stand-in formulas (e.g. (a + b) ^ constant) instead of the product or
+  quotient, and the divider runs 4 iterations instead of 32. The proofs cover
+  everything around them (operand capture and forwarding, the stalls, kill
+  and write-back); the arithmetic itself is checked by tb/unit/tb_muldiv.
+- RV_FORMAL_FREE_PRED: the branch predictor's output is free every cycle. The
+  proofs therefore hold for any prediction, a superset of what the BTB and
+  BHT can produce, and their 4,000 bits of state leave the model.
+- riscv-formal's blackbox option: every check except reg reads free values
+  from the register file (verif/formal/regfile_blackbox.v), and the
+  consistency checks see a free ALU result (alu_blackbox.v). Instruction
+  checks prove the computation on the reported operands; reg proves the
+  operands are the values last written; the consistency checks are about
+  where values go, so they must hold for any ALU result.
+- Solver: ABC's bmc3 (bit-level BMC). smtbmc with yices did not finish
+  insn_add in 20 minutes; bmc3 takes about 30 seconds. ABC has no cover mode,
+  so the cover check uses smtbmc with yices.
+- Depth 20 cycles from reset (liveness and hang 40). The first instruction
+  retires in cycle 5 and a divide by cycle 11, so 20 cycles leave a dozen
+  older instructions in flight or retired before the one checked.
+
+Result (results/formal_report.txt): every check passes at depth 20 except
+reg, which passes at depth 15 after 5 hours and had not finished at depth 20
+after 7. All of its cost is the final SAT call: the property is asserted only
+in the check cycle, so the earlier frames are free, and each extra cycle adds
+a whole pipeline's worth of register traffic to that call. bus_dmem is the
+next slowest (6 hours at depth 20). These two runs had the real ALU in the
+model rather than the free one (they started before that option was added);
+either proof holds for the design. Neither check is vacuous: reg kills the
+five forwarding, stall and bypass mutants and bus_dmem kills
+store_not_killed_by_trap, each within 10 minutes at depth 15 (Layer 8).
+
+What the core checks do not cover: CSR values (the RVFI port has no CSR
+signals yet, so the csrw and csrc checks are not run; traps are covered only
+as far as the next PC and trap flag go), the multiply and divide arithmetic
+(ALTOPS; tb/unit/tb_muldiv), and the caches (rv_core alone; make sva).
+
+### Memory-system properties (make sva)
+
+verif/formal/sva holds a harness per block. The properties are clocked
+immediate assertions with $past, the SVA subset open-source Yosys reads. All
+inputs of the block are free; what the rest of the system guarantees is
+stated as assumptions (for the caches: the core's request contract, and no
+read completing while a store is buffered, which the AXI master proof shows).
+Every proof is unbounded: it holds in every reachable state.
+
+| Block | Properties | Method |
+| --- | --- | --- |
+| rv_axi_master | AxVALID/WVALID held with stable payload until READY; no VALID in reset; one read and one write outstanding at most; a read address goes out only when no write is in flight and the write buffer is empty; responses go to the port that asked, with the bus data; progress with a slave that never stalls more than 3 cycles | ABC PDR |
+| rv_dcache | for one symbolic word address A: every load of A returns A's value in program order, whether it hits, refills or is uncached, after any mix of stores, evictions and buffered writes; bus requests stable until acknowledged; no store lost, duplicated or overflowing the buffer | k-induction, 4-line and 2 KB |
+| rv_icache | the FENCE.I contract for one symbolic address A: while A's memory value has not changed since the last FENCE.I, every fetch of A returns it; refills read the missing line's 4 words in order, with a stable address | k-induction, 4-line and 2 KB |
+
+How the cache proofs are unbounded: PDR did not converge on the D-cache data
+property in 20 minutes, so the caches carry their data model and helper
+invariants themselves (an `ifdef RV_DCACHE_FORMAL` / `RV_ICACHE_FORMAL` block
+at the end of each file: where A's value must be in the line, the refill
+buffer and the write buffer). With them the property is 4-inductive, and the
+proof takes under two minutes even for the 2 KB caches. The model has to be
+in the RTL file because open-source Yosys cannot read a submodule's internals
+from a separate harness. The first induction attempts failed twice on
+unreachable states (a valid line tagged with an uncached address, the
+uncached-load state with a cacheable address); each failure added one
+invariant, not a design change.
+
+Not proved: progress for the caches (a request is eventually served). PDR
+did not converge on it either; it is covered by the AXI master's progress
+proof, riscv-formal's liveness check on the core, and every simulation run
+with random bus stalls.
+
+Each harness was checked against planted bugs before its pass was trusted
+(results/formal_mutants.txt).
+
 ## Layer 8: negative controls
 
 scripts/negative_controls.py applies one hand-made bug at a time to a copy of
 the RTL, rebuilds, and runs all directed tests and riscv-tests. A mutant is
-killed when at least one test fails. Current result: 10 of 10 killed
+killed when at least one test fails. Current result: 18 of 18 killed
 (results/negative_controls.txt).
 
 | Mutant | What it breaks |
@@ -158,6 +257,15 @@ touched two lines with the same index, and no test stored fast enough to fill
 the write buffer (on a cold run each instruction refill waits for the buffer
 to drain, so the stores reach it four at a time). memsys.S was written for
 these two gaps and kills both.
+
+The same 18 mutants also go through the proofs (scripts/formal_mutants.py,
+results/formal_mutants.txt): 16 of 18 are killed. The forwarding, stall and
+bypass mutants fail the reg check; the shadow and misprediction mutants fail
+pc_fwd; a store not killed by a trap fails bus_dmem; x0_write_enabled fails
+the instruction checks; every cache and bus mutant fails its block's proof.
+The two survivors are outside what the proofs model on purpose:
+div_by_zero_sign (ALTOPS replaces the divider's arithmetic) and mepc_off_by_4
+(no CSR checks). Simulation kills both.
 
 Predictor mutants that only cost cycles (a wrong counter update, a BTB that
 never hits) are not functional bugs, because EX repairs every wrong

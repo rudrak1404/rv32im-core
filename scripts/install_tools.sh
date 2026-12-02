@@ -10,13 +10,19 @@
 #   Spike (riscv-isa-sim)   built from source, pinned commit
 #   RISCOF                  Python virtual environment, pinned version
 #   riscv-arch-test         shallow clone of a pinned release
+#   SymbiYosys (sby)        the release that matches the installed Yosys
+#   yices 2                 static binary release (SMT solver for sby)
+#   riscv-formal            shallow clone of a pinned commit
 set -euo pipefail
 
 TOOLS="${TOOLS:-$HOME/riscv-tools}"
 SPIKE_COMMIT=7df94dc089650d157b48cfb2f6bf935166fc6124
 RISCOF_VERSION=1.25.3
 ARCH_TEST_TAG=3.10.0
-APT_PACKAGES=(device-tree-compiler)
+YICES_VERSION=2.8.0
+RISCV_FORMAL_COMMIT=c992aa61fdfe0846c5ed90324c596202a1c69b76
+# yosys is also the synthesis tool; boolector and z3 are extra solvers for sby
+APT_PACKAGES=(device-tree-compiler yosys boolector z3)
 
 mkdir -p "$TOOLS/src"
 touch "$TOOLS/apt-installed.txt"
@@ -38,7 +44,7 @@ chmod +x "$TOOLS/uninstall.sh"
 
 cat > "$TOOLS/env.sh" <<EOF
 # source this file to put the tools on PATH in the current shell only
-export PATH="$TOOLS/spike/bin:$TOOLS/riscof-venv/bin:\$PATH"
+export PATH="$TOOLS/spike/bin:$TOOLS/riscof-venv/bin:$TOOLS/formal/bin:\$PATH"
 EOF
 
 # ---------------------------------------------------------------- apt
@@ -96,6 +102,43 @@ if [ ! -d "$TOOLS/riscv-arch-test/riscv-test-suite" ]; then
     done )
 fi
 echo "riscv-arch-test: $ARCH_TEST_TAG"
+
+# ---------------------------------------------------------------- SymbiYosys
+# sby releases are tagged with the Yosys version they go with.
+YOSYS_VER=$(yosys -V | grep -oE '[0-9]+\.[0-9]+' | head -1)
+if [ ! -x "$TOOLS/formal/bin/sby" ]; then
+  src="$TOOLS/src/sby"
+  rm -rf "$src"
+  git -c advice.detachedHead=false clone -q --depth 1 --branch "v$YOSYS_VER" \
+    https://github.com/YosysHQ/sby.git "$src"
+  make -C "$src" install PREFIX="$TOOLS/formal" > /dev/null
+  rm -rf "$src"
+fi
+echo "sby: v$YOSYS_VER for yosys $YOSYS_VER"
+
+# ---------------------------------------------------------------- yices
+if [ ! -x "$TOOLS/formal/bin/yices-smt2" ]; then
+  tmp=$(mktemp -d)
+  curl -sSL -o "$tmp/yices.tgz" \
+    "https://github.com/SRI-CSL/yices2/releases/download/yices-$YICES_VERSION/yices-$YICES_VERSION-x86_64-pc-linux-gnu-static-gmp.tar.gz"
+  tar -xzf "$tmp/yices.tgz" -C "$tmp"
+  mkdir -p "$TOOLS/formal/bin"
+  cp "$tmp"/yices-"$YICES_VERSION"/bin/yices-smt2 "$TOOLS/formal/bin/"
+  rm -rf "$tmp"
+fi
+echo "yices: $("$TOOLS/formal/bin/yices-smt2" --version | head -1)"
+
+# ---------------------------------------------------------------- riscv-formal
+if [ ! -f "$TOOLS/riscv-formal/checks/genchecks.py" ]; then
+  dst="$TOOLS/riscv-formal"
+  rm -rf "$dst"
+  git init -q "$dst"
+  git -C "$dst" remote add origin https://github.com/YosysHQ/riscv-formal.git
+  git -C "$dst" fetch -q --depth 1 origin "$RISCV_FORMAL_COMMIT"
+  git -C "$dst" checkout -q FETCH_HEAD
+  rm -rf "$dst/.git"
+fi
+echo "riscv-formal: $RISCV_FORMAL_COMMIT"
 
 echo
 echo "Installed in $TOOLS ($(du -sh "$TOOLS" | cut -f1)). Remove with: bash $TOOLS/uninstall.sh"

@@ -55,8 +55,20 @@ module rv_bpred #(
   assign l_bi        = pc[2 +: BI];
   assign l_hi        = pc[2 +: HI];
   assign l_hit       = btb_valid[l_bi] && (btb_tag[l_bi] == pc[31 -: TW]);
+
+`ifdef RV_FORMAL_FREE_PRED
+  // riscv-formal build: the solver picks any prediction in every cycle, so
+  // the proofs show the pipeline is correct whatever the predictor says (a
+  // superset of what the BTB and BHT can produce), and the 4,000 bits of
+  // predictor state drop out of the model.
+  (* anyseq *) logic        free_taken;
+  (* anyseq *) logic [29:0] free_target;
+  assign pred_taken  = free_taken;
+  assign pred_target = {free_target, 2'b00};
+`else
   assign pred_taken  = l_hit && (!btb_is_br[l_bi] || bht[l_hi][1]);
   assign pred_target = {btb_tgt[l_bi], 2'b00};
+`endif
 
   // ---------------------------------------------------------------- update
   logic [BI-1:0] u_bi;

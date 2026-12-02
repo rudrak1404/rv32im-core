@@ -97,4 +97,85 @@ module rv_icache #(
     end
   end
 
+`ifdef RV_ICACHE_FORMAL
+  // ==========================================================================
+  // Formal only (make sva, verif/formal/sva/icache_formal.sv).
+  //
+  // One word address f_a, chosen by the solver and fixed for the run. Its
+  // memory value f_mem may change at any time (stores from the data side);
+  // a bus read of f_a returns it. f_fresh says f_mem has not changed since
+  // the last FENCE.I (or reset). The property (I1) is the FENCE.I contract:
+  // while f_fresh, every fetch of f_a returns f_mem. Once memory changes, a
+  // fetch may return the old instruction until the next FENCE.I.
+  //
+  // The helper invariants (H*) make the proof inductive; they live here
+  // because open-source Yosys cannot read a submodule's internals from a
+  // separate harness.
+  // ==========================================================================
+  (* anyconst *) logic [29:0] f_a;
+  (* anyseq *)   logic        f_change;      // memory at f_a is written ...
+  (* anyseq *)   logic [31:0] f_new;         // ... with this value
+  logic [31:0] f_mem;
+  logic        f_fresh;
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n)        f_fresh <= 1'b1;
+    else if (flush)    f_fresh <= 1'b1;
+    else if (f_change) f_fresh <= 1'b0;
+  end
+  always_ff @(posedge clk) if (f_change) f_mem <= f_new;
+
+  // Memory is changed by stores reaching it through the bus interface. A
+  // refill's first read waits until the write buffer has drained, and the
+  // core is frozen during the refill, so once the first word has come back
+  // memory does not change until the refill ends.
+  always_comb if (filling && (fill_word != 2'd0 || mem_ack)) assume (!f_change);
+  always_comb if (mem_ack && mem_addr[31:2] == f_a) assume (mem_rdata == f_mem);
+
+  // The address the core presented, as the core sees it: the word comes
+  // back in the first cycle after it with stall low.
+  logic        f_seen;
+  logic [31:0] f_pres;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n)      begin f_seen <= 1'b0; f_pres <= '0; end
+    else if (!stall) begin f_seen <= 1'b1; f_pres <= addr; end
+  end
+
+  // I1: the word delivered this cycle, for the address presented, is right
+  always_comb if (rst_n && f_seen && !stall && f_pres[31:2] == f_a && f_fresh)
+    assert (rdata == f_mem);
+
+  // ---------------------------------------------------------------- helpers
+  logic [IW-1:0] f_idx;
+  logic [1:0]    f_word;
+  assign f_idx  = f_a[2 +: IW];
+  assign f_word = f_a[1:0];
+
+  always_comb if (rst_n) begin
+    // H0 the lookup register is the presented address
+    assert (req_v == f_seen && req_addr == f_pres);
+    if (filling) assert (req_v);
+  end
+
+  always_comb if (rst_n && f_fresh) begin
+    // H1 since the last FENCE.I every line was filled from memory as it is
+    //    now, so a cached copy of f_a holds f_mem
+    if (valid[f_idx] && tags[f_idx] == f_a[29 -: TW]) assert (data[f_idx][f_word] == f_mem);
+    // H2 a word of f_a's line already read by the refill holds f_mem
+    if (filling && req_addr[31:4] == f_a[29:2] && fill_word > f_word)
+      assert (fill_buf[f_word] == f_mem);
+  end
+
+  // ---------------------------------------------------------------- cover
+  logic f_changed;   // memory at f_a changed, then FENCE.I
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n)             f_changed <= 1'b0;
+    else if (f_change)      f_changed <= 1'b1;
+  end
+  always_comb if (rst_n) begin
+    cover (f_seen && !stall && f_pres[31:2] == f_a && f_fresh && f_changed);  // new code after FENCE.I
+    cover (f_seen && !stall && f_pres[31:2] == f_a && !f_fresh);              // stale code before it
+  end
+`endif
+
 endmodule

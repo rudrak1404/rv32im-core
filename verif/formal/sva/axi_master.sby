@@ -1,0 +1,42 @@
+# rv_axi_master proofs (make sva). Unbounded: ABC's PDR either proves a
+# property for every reachable state or returns a counterexample.
+#   safety  P1-P5 with any slave behaviour the AXI rules allow
+#   bounded P1-P5 for every run of up to 16 cycles from reset (BMC; used by
+#           scripts/formal_mutants.py, like dcache.sby)
+#   live    P1-P6, the slave never stalls a channel for more than 3 cycles
+#   cover   the interesting situations are reachable (no vacuous proof)
+
+[tasks]
+safety
+bounded
+live
+cover
+
+[options]
+# ABC finds a failure, but replaying its witness as a waveform crashes in
+# yosys-smtbmc 0.52 (assert pos == sig.width); for a trace, run the failing
+# task again with "smtbmc yices" in mode bmc.
+safety: aigsmt none
+live: aigsmt none
+safety: mode prove
+bounded: mode bmc
+bounded: depth 16
+live: mode prove
+cover: mode cover
+cover: depth 16
+
+[engines]
+safety: abc pdr
+bounded: smtbmc yices
+live: abc pdr
+cover: smtbmc yices
+
+[script]
+live: read -define AXI_FAIR_SLAVE
+read -formal rv_axi_master.v
+read -formal axi_master_formal.sv
+prep -top axi_master_formal
+
+[files]
+rv_axi_master.v
+axi_master_formal.sv

@@ -11,6 +11,8 @@
 #   make random      SEEDS random programs compared with Spike (default 1000)
 #   make compliance  riscv-arch-test through RISCOF, signatures compared with Spike
 #   make perf        tests/perf/*.S in the four CACHED x BPRED configurations
+#   make formal      riscv-formal checks on the core (SymbiYosys)
+#   make sva         proofs of the AXI master and D-cache properties
 #   make synth-smoke sv2v + Yosys generic synthesis: cell count only
 #   make all         lint + unit + isa + directed + hw
 #
@@ -23,8 +25,8 @@
 #   SIMARGS=...       extra simulator plusargs, e.g. SIMARGS=+axi_stall=30
 #   RESULTS=results   directory for the reports
 #
-# Not yet available (tools not installed): make formal (SymbiYosys),
-# make pnr (ORFS), make uvm (commercial simulator).
+# Not yet available (tools not installed): make pnr (ORFS), make uvm
+# (commercial simulator).
 
 SHELL := /bin/bash
 
@@ -51,7 +53,7 @@ RT_ENV := -I$(RT)/env/p -I$(RT)/isa/macros/scalar -T$(RT)/env/p/link.ld
 
 PY := python3
 
-.PHONY: all lint unit sim isa directed hw perf negctl check-spike lockstep random compliance synth-smoke clean
+.PHONY: all lint unit sim isa directed hw perf negctl check-spike lockstep random compliance formal sva synth-smoke clean
 
 all: lint unit isa directed hw
 
@@ -238,6 +240,88 @@ negctl: isa directed hw
 	$(PY) scripts/negative_controls.py --build $(BUILD) --report $(RESULTS)/negative_controls.txt \
 	  --gparam CACHED=$(CACHED) --gparam BPRED=$(BPRED) \
 	  --gparam ICACHE_BYTES=$(ICACHE) --gparam DCACHE_BYTES=$(DCACHE) $(SIM_OPTS)
+
+# ----------------------------------------------------------------------------
+# riscv-formal on rv_core, the core alone (SymbiYosys, yices and riscv-formal
+# come from scripts/install_tools.sh). The RTL is converted with sv2v:
+#   RISCV_FORMAL_ALTOPS   multiply/divide results replaced by riscv-formal's
+#                         stand-in formulas, divider shortened to 4 iterations
+#   RV_FORMAL_FREE_PRED   the solver picks the branch prediction every cycle
+# verif/formal/checks.cfg lists the checks and depths. FORMAL_CHECKS="..."
+# runs only the named ones (e.g. "insn_add_ch0 cover"); FORMAL_TIMEOUT=600
+# stops each check after 600 s; BPRED=0 proves the build without a
+# predictor. The report is results/formal_report.txt.
+RVFORMAL     ?= $(HOME)/riscv-tools/riscv-formal
+FORMAL_BIN   ?= $(HOME)/riscv-tools/formal/bin
+FORMAL_DIR   := $(BUILD)/formal
+FORMAL_JOBS  ?= 8
+FORMAL_CHECKS ?=
+FORMAL_TIMEOUT ?=
+FORMAL_CFG   ?= verif/formal/checks.cfg
+FORMAL_DEFS  := -DRISCV_FORMAL_ALTOPS -DRV_FORMAL_FREE_PRED
+# FORMAL_RTL: where the RTL is read from (scripts/formal_mutants.py points it
+# at a copy with one bug in it)
+FORMAL_RTL   ?= rtl
+CORE_FILES   := $(patsubst rtl/%,$(FORMAL_RTL)/%,$(filter rtl/core/%,$(RTL_FILES)))
+
+formal:
+	@test -f $(RVFORMAL)/checks/genchecks.py || { echo "riscv-formal not found at $(RVFORMAL): run scripts/install_tools.sh"; exit 1; }
+	@test -x $(FORMAL_BIN)/sby || { echo "SymbiYosys not found in $(FORMAL_BIN): run scripts/install_tools.sh"; exit 1; }
+	rm -rf $(FORMAL_DIR) && mkdir -p $(FORMAL_DIR)/cores/rv32im
+	ln -s $(RVFORMAL)/checks $(FORMAL_DIR)/checks
+	ln -s $(RVFORMAL)/insns $(FORMAL_DIR)/insns
+	# the real register file and ALU are left out when riscv-formal asks for
+	# the blackbox ones (verif/formal/regfile_blackbox.v, alu_blackbox.v)
+	sv2v $(FORMAL_DEFS) $(CORE_FILES) | awk \
+	  '/^module rv_regfile/ { print "`ifndef RISCV_FORMAL_BLACKBOX_REGS"; wrap = 1 } \
+	   /^module rv_alu/     { print "`ifndef RISCV_FORMAL_BLACKBOX_ALU"; wrap = 1 } \
+	   { print } \
+	   /^endmodule/ && wrap { print "`endif"; wrap = 0 }' > $(FORMAL_DIR)/cores/rv32im/rv32im.v
+	cat verif/formal/regfile_blackbox.v verif/formal/alu_blackbox.v >> $(FORMAL_DIR)/cores/rv32im/rv32im.v
+	{ if [ "$(BPRED)" = 0 ]; then echo '`define RV_FORMAL_NO_BPRED'; fi; cat verif/formal/wrapper.sv; } \
+	  > $(FORMAL_DIR)/cores/rv32im/wrapper.sv
+	cp $(FORMAL_CFG) $(FORMAL_DIR)/cores/rv32im/checks.cfg
+	cd $(FORMAL_DIR)/cores/rv32im && $(PY) ../../checks/genchecks.py > genchecks.log
+	sed -i 's/^abc bmc3$$/smtbmc yices/' $(FORMAL_DIR)/cores/rv32im/checks/cover.sby
+	# ABC rejects the smtbmc-only "skip" option (it only saves time there:
+	# the assertions are enabled in the check cycle alone anyway)
+	sed -i '/^skip [0-9]*$$/d' $(FORMAL_DIR)/cores/rv32im/checks/*.sby
+	if [ -n "$(FORMAL_TIMEOUT)" ]; then \
+	  sed -i '/^\[options\]$$/a timeout $(FORMAL_TIMEOUT)' $(FORMAL_DIR)/cores/rv32im/checks/*.sby; fi
+	PATH=$(FORMAL_BIN):$$PATH $(MAKE) -C $(FORMAL_DIR)/cores/rv32im/checks -k -j$(FORMAL_JOBS) \
+	  $(FORMAL_CHECKS) > $(FORMAL_DIR)/run.log 2>&1 || true
+	@mkdir -p $(RESULTS)
+	$(PY) scripts/formal_summary.py $(FORMAL_DIR)/cores/rv32im/checks $(RESULTS)/formal_report.txt
+
+# ----------------------------------------------------------------------------
+# Proofs of the memory system's own properties (verif/formal/sva):
+#   axi_master  the AXI4-Lite rules, the store/read ordering, progress
+#   dcache      every load returns its program-order value
+#   icache      the FENCE.I contract
+# Tasks in the .sby files: safety (unbounded), full (the 2 KB caches), live
+# (AXI progress), cover (the situations proved about are reachable), bounded
+# (16-cycle BMC, for scripts/formal_mutants.py). SVA_TASKS picks the tasks;
+# a task a file does not have is skipped. rv_dcache and rv_icache carry their
+# data model and helper invariants themselves (RV_DCACHE_FORMAL,
+# RV_ICACHE_FORMAL); sv2v keeps the assertions only with --exclude=Assert.
+SVA_DIR   := $(BUILD)/sva
+SVA_JOBS  := axi_master dcache icache
+SVA_TASKS ?= safety full live cover
+
+sva:
+	@test -x $(FORMAL_BIN)/sby || { echo "SymbiYosys not found in $(FORMAL_BIN): run scripts/install_tools.sh"; exit 1; }
+	rm -rf $(SVA_DIR) && mkdir -p $(SVA_DIR)
+	sv2v -DSYNTHESIS $(FORMAL_RTL)/mem/rv_axi_master.sv > $(SVA_DIR)/rv_axi_master.v
+	sv2v --exclude=Assert -DSYNTHESIS -DRV_DCACHE_FORMAL $(FORMAL_RTL)/mem/rv_dcache.sv \
+	  > $(SVA_DIR)/rv_dcache.v
+	sv2v --exclude=Assert -DSYNTHESIS -DRV_ICACHE_FORMAL $(FORMAL_RTL)/mem/rv_icache.sv \
+	  > $(SVA_DIR)/rv_icache.v
+	cp verif/formal/sva/*.sv verif/formal/sva/*.sby $(SVA_DIR)/
+	cd $(SVA_DIR) && for j in $(SVA_JOBS); do \
+	  tasks=$$(for t in $(SVA_TASKS); do grep -qx "$$t" $$j.sby && echo $$t; done); \
+	  PATH=$(FORMAL_BIN):$$PATH sby -f $$j.sby $$tasks > $$j.log 2>&1; done; true
+	@mkdir -p $(RESULTS)
+	$(PY) scripts/sva_summary.py $(SVA_DIR) $(RESULTS)/sva_report.txt
 
 # ----------------------------------------------------------------------------
 # Yosys does not parse package imports in module headers or package types in

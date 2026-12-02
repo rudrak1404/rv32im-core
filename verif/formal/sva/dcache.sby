@@ -1,0 +1,39 @@
+# rv_dcache proofs (make sva). 4-line configuration, except full.
+#   safety   D1-D3 and the helper invariants, unbounded (k-induction)
+#   full     the same for the 2 KB cache used in rv_top
+#   bounded  everything for every run of up to 16 cycles from reset (BMC):
+#            finds a bug that needs more cycles to show than the induction's
+#            base case looks at (used by scripts/formal_mutants.py)
+#   cover    the interesting situations are reachable (no vacuous proof)
+
+[tasks]
+safety
+full
+bounded
+cover
+
+[options]
+safety: mode prove
+safety: depth 4
+full: mode prove
+full: depth 4
+bounded: mode bmc
+bounded: depth 16
+cover: mode cover
+cover: depth 30
+
+[engines]
+safety: smtbmc yices
+full: smtbmc yices
+bounded: smtbmc yices
+cover: smtbmc yices
+
+[script]
+full: read -define DCACHE_FULL_SIZE
+read -formal rv_dcache.v
+read -formal dcache_formal.sv
+prep -top dcache_formal
+
+[files]
+rv_dcache.v
+dcache_formal.sv

@@ -1,0 +1,15 @@
+sva: 9 of 9 proof tasks run pass (3 not run)
+
+task                     result    seconds  detail
+axi_master_safety        PASS            2  
+axi_master_bounded       NOT RUN            
+axi_master_live          PASS            2  
+axi_master_cover         PASS            1  4 cover points reached, deepest at step 3
+dcache_safety            PASS           22  
+dcache_full              PASS           51  
+dcache_bounded           NOT RUN            
+dcache_cover             PASS            7  4 cover points reached, deepest at step 9
+icache_safety            PASS            2  
+icache_full              PASS            4  
+icache_bounded           NOT RUN            
+icache_cover             PASS            2  3 cover points reached, deepest at step 7

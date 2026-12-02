@@ -66,6 +66,28 @@ module rv_mul
   logic [63:0] prod;
   assign prod = {p_hi_q, 16'b0} + {{14{p_lo_q[49]}}, p_lo_q};
 
+`ifdef RISCV_FORMAL_ALTOPS
+  // riscv-formal build only: a 32x32 multiply is out of reach for the
+  // solvers, so the result is replaced by the stand-in formulas of
+  // riscv-formal's ALTOPS models. The proof then covers everything around
+  // the multiplier (operand forwarding, the two-stage timing, the late-result
+  // stall, write-back); the arithmetic itself is checked by tb/unit/tb_muldiv.
+  logic [31:0] alt_d, alt_q;
+  always_comb begin
+    unique case (op)
+      MD_MULH:   alt_d = (a + b) ^ 32'hf658_3fb7;
+      MD_MULHSU: alt_d = (a - b) ^ 32'hecfb_e137;
+      MD_MULHU:  alt_d = (a + b) ^ 32'h949c_e5e8;
+      default:   alt_d = (a + b) ^ 32'h5876_063e;   // MUL
+    endcase
+  end
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n)  alt_q <= '0;
+    else if (en) alt_q <= alt_d;
+  end
+  assign result = alt_q;
+`else
   assign result = hi_q ? prod[63:32] : prod[31:0];
+`endif
 
 endmodule

@@ -35,6 +35,16 @@ module rv_div
   logic [31:0] divisor;
   logic        neg_q, neg_r, want_rem;
 
+  // First value of the iteration counter: 32 iterations. The riscv-formal
+  // build (ALTOPS, where the value does not come from the iterations) runs
+  // only 4, so that a divide fits in a short proof; the state machine, the
+  // stall, kill and ack paths are the same.
+`ifdef RISCV_FORMAL_ALTOPS
+  localparam logic [4:0] COUNT_START = 5'd28;
+`else
+  localparam logic [4:0] COUNT_START = 5'd0;
+`endif
+
   logic is_signed;
   assign is_signed = (op == MD_DIV) || (op == MD_REM);
 
@@ -63,7 +73,7 @@ module rv_div
       unique case (state)
         S_IDLE: if (start) begin
           state    <= S_BUSY;
-          count    <= '0;
+          count    <= COUNT_START;
           quo      <= a_mag;
           rem      <= '0;
           divisor  <= b_mag;
@@ -94,6 +104,35 @@ module rv_div
   logic [31:0] q_final, r_final;
   assign q_final = neg_q ? (~quo + 32'd1) : quo;
   assign r_final = neg_r ? (~rem + 32'd1) : rem;
+
+`ifdef RISCV_FORMAL_ALTOPS
+  // riscv-formal build only (see rv_mul.sv): the state machine and its
+  // timing stay as they are, only the value is replaced by the ALTOPS
+  // stand-in, computed from the operands captured at start.
+  logic [31:0] alt_a, alt_b, alt_mask;
+  md_op_e      alt_op;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      alt_a  <= '0;
+      alt_b  <= '0;
+      alt_op <= MD_DIV;
+    end else if (!kill && state == S_IDLE && start) begin
+      alt_a  <= a;
+      alt_b  <= b;
+      alt_op <= op;
+    end
+  end
+  always_comb begin
+    unique case (alt_op)
+      MD_DIVU: alt_mask = 32'h10e8_fd70;
+      MD_REM:  alt_mask = 32'h8da6_8fa5;
+      MD_REMU: alt_mask = 32'h3138_d0e1;
+      default: alt_mask = 32'h7f85_29ec;   // DIV
+    endcase
+  end
+  assign result = (alt_a - alt_b) ^ alt_mask;
+`else
   assign result  = want_rem ? r_final : q_final;
+`endif
 
 endmodule
