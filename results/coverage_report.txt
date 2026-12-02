@@ -1,0 +1,62 @@
+functional coverage: 100.0 % (756 of 756 bins; 2 more waived)
+
+group          bins  covered  percent
+rv.alu          187      187   100.0%
+rv.axi           12       12   100.0%
+rv.br            38       38   100.0%
+rv.csr           53       53   100.0%
+rv.haz           73       73   100.0%
+rv.insn         153      153   100.0%
+rv.md           144      144   100.0%
+rv.mem           37       37   100.0%
+rv.trap          21       21   100.0%
+rv.uarch         38       38   100.0%
+
+cover points and crosses:
+  rv.alu.a                                3 of 3   
+  rv.alu.b                                3 of 3   
+  rv.alu.op                              19 of 19  
+  rv.alu.op_x_a_x_b                     162 of 162 
+  rv.axi.overlap                          0 of 0   
+  rv.axi.read_latency                     4 of 4   
+  rv.axi.resp                             4 of 4   
+  rv.axi.write_latency                    4 of 4   
+  rv.br.dir                               2 of 2   
+  rv.br.jump                              4 of 4   
+  rv.br.op                                6 of 6   
+  rv.br.op_x_taken_x_dir                 24 of 24  
+  rv.br.taken                             2 of 2   
+  rv.csr.access                           2 of 2   
+  rv.csr.reg                             17 of 17  
+  rv.csr.reg_x_access                    34 of 34  
+  rv.haz.consumer                         6 of 6   
+  rv.haz.dist                             2 of 2   
+  rv.haz.producer                         5 of 5   
+  rv.haz.producer_x_consumer_x_dist      60 of 60  
+  rv.insn.mnemonic                       57 of 57  
+  rv.insn.rd                             32 of 32  
+  rv.insn.rs1                            32 of 32  
+  rv.insn.rs2                            32 of 32  
+  rv.md.a                                 4 of 4   
+  rv.md.b                                 4 of 4   
+  rv.md.op                                8 of 8   
+  rv.md.op_x_a_x_b                      128 of 128 
+  rv.mem.offset                           4 of 4   
+  rv.mem.op                               8 of 8   
+  rv.mem.op_x_offset                     20 of 20  
+  rv.mem.region                           5 of 5   
+  rv.trap.cause                           6 of 6   
+  rv.trap.illegal                         3 of 3   
+  rv.trap.misaligned                     12 of 12  
+  rv.uarch.bpred                          6 of 6   
+  rv.uarch.combo                          6 of 6   
+  rv.uarch.event                         16 of 16  
+  rv.uarch.ld_miss_wb                     5 of 5   
+  rv.uarch.wb_count                       5 of 5   
+
+bins not hit:
+  none
+
+waived (cannot be hit):
+  rv.axi.overlap: read_during_write (hits 0): impossible by design: the AXI master starts a read only when the write side is idle and the write buffer is empty (proved for every reachable state, make sva)
+  rv.axi.overlap: write_during_read (hits 0): unreachable in the system: every read stalls the pipeline (a D-cache read is the one D-cache request in flight; the I-cache registers a miss before requesting, so a store of the same cycle is already in the write buffer and the read waits for it). The master alone allows it, and its proof covers any request timing

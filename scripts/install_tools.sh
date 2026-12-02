@@ -13,6 +13,16 @@
 #   SymbiYosys (sby)        the release that matches the installed Yosys
 #   yices 2                 static binary release (SMT solver for sby)
 #   riscv-formal            shallow clone of a pinned commit
+#
+# Week-5 testbench tools (remove only these with: uninstall.sh week5):
+#
+#   Verilator               built from source, pinned release; cocotb 2.x
+#                           needs 5.036 or later, and the system Verilator
+#                           (5.032) stays the one the rest of the flow uses
+#   cocotb, pyuvm,          Python virtual environment verif-venv, pinned
+#   cocotb-coverage         versions; riscv-dv's Python packages go there too
+#   riscv-dv                shallow clone of a pinned commit (pygen, the
+#                           Python instruction generator)
 set -euo pipefail
 
 TOOLS="${TOOLS:-$HOME/riscv-tools}"
@@ -24,22 +34,60 @@ RISCV_FORMAL_COMMIT=c992aa61fdfe0846c5ed90324c596202a1c69b76
 # yosys is also the synthesis tool; boolector and z3 are extra solvers for sby
 APT_PACKAGES=(device-tree-compiler yosys boolector z3)
 
+# week 5; cocotb 2.1's own CI tests Verilator v5.046
+VERILATOR_TAG=v5.046
+COCOTB_VERSION=2.1.0
+PYUVM_VERSION=5.0.0
+COCOTB_COVERAGE_VERSION=2.0
+RISCV_DV_COMMIT=f557b89ed6881a20515481a2585e9d004cd9642b
+# riscv-dv pins these (requirements.txt); pyboolector is the first release
+# with wheels for the Python this script runs with
+RISCV_DV_PIP=(pyvsc==0.9.1.10086043874 pyucis==0.1.3.7162246580
+              pyboolector==3.2.4.38488416565 bitstring tabulate PyYAML)
+# to build Verilator
+WEEK5_APT=(autoconf flex bison help2man libfl-dev zlib1g-dev)
+
 mkdir -p "$TOOLS/src"
 touch "$TOOLS/apt-installed.txt"
 
 # ---------------------------------------------------------------- uninstaller
-cat > "$TOOLS/uninstall.sh" <<EOF
-#!/usr/bin/env bash
-# Remove everything scripts/install_tools.sh installed.
+{
+  echo '#!/usr/bin/env bash'
+  echo "TOOLS=\"$TOOLS\""
+  cat <<'EOF'
+# Remove what scripts/install_tools.sh installed.
+#
+#   bash uninstall.sh          everything: the whole tools folder and the
+#                              system packages the script installed
+#   bash uninstall.sh week5    only the week-5 testbench tools (Verilator,
+#                              cocotb/pyuvm venv, riscv-dv) and the packages
+#                              installed to build Verilator
 set -euo pipefail
-pkgs=\$(cat "$TOOLS/apt-installed.txt" 2>/dev/null || true)
-if [ -n "\$pkgs" ]; then
-  echo "Removing system packages installed by install_tools.sh: \$pkgs"
-  sudo apt-get remove --purge -y \$pkgs
+
+purge() {
+  if [ -n "$1" ]; then
+    echo "Removing system packages installed by install_tools.sh: $1"
+    sudo apt-get remove --purge -y $1
+  fi
+}
+
+if [ "${1:-}" = week5 ]; then
+  pkgs=$(cat "$TOOLS/apt-week5.txt" 2>/dev/null || true)
+  purge "$pkgs"
+  if [ -n "$pkgs" ]; then
+    grep -vxF -f "$TOOLS/apt-week5.txt" "$TOOLS/apt-installed.txt" > "$TOOLS/apt.tmp" || true
+    mv "$TOOLS/apt.tmp" "$TOOLS/apt-installed.txt"
+  fi
+  rm -rf "$TOOLS/verilator" "$TOOLS/verif-venv" "$TOOLS/riscv-dv" "$TOOLS/apt-week5.txt"
+  echo "Removed the week-5 tools from $TOOLS; the rest is still there."
+  exit 0
 fi
+
+purge "$(cat "$TOOLS/apt-installed.txt" 2>/dev/null || true)"
 rm -rf "$TOOLS"
 echo "Removed $TOOLS. (The WSL disk file does not shrink by itself; compact it to reclaim the space on C:.)"
 EOF
+} > "$TOOLS/uninstall.sh"
 chmod +x "$TOOLS/uninstall.sh"
 
 cat > "$TOOLS/env.sh" <<EOF
@@ -140,5 +188,104 @@ if [ ! -f "$TOOLS/riscv-formal/checks/genchecks.py" ]; then
 fi
 echo "riscv-formal: $RISCV_FORMAL_COMMIT"
 
+# ================================================================ week 5
+# ---------------------------------------------------------------- apt
+# Record every package that apt adds (dependencies included), so that
+# uninstall.sh week5 can take exactly those away again.
+installed() { dpkg-query -W -f='${Status} ${Package}\n' | awk '$3 == "installed" { print $4 }' | sort; }
+missing=()
+for p in "${WEEK5_APT[@]}"; do dpkg -s "$p" > /dev/null 2>&1 || missing+=("$p"); done
+if [ ${#missing[@]} -gt 0 ]; then
+  echo "apt: installing ${missing[*]} (to build Verilator)"
+  before=$(installed)
+  sudo apt-get install -y --no-install-recommends "${missing[@]}"
+  comm -13 <(echo "$before") <(installed) | tee -a "$TOOLS/apt-week5.txt" >> "$TOOLS/apt-installed.txt"
+fi
+
+# ---------------------------------------------------------------- Verilator
+if [ ! -x "$TOOLS/verilator/bin/verilator" ]; then
+  src="$TOOLS/src/verilator"
+  rm -rf "$src"
+  git -c advice.detachedHead=false clone -q --depth 1 --branch "$VERILATOR_TAG" \
+    https://github.com/verilator/verilator.git "$src"
+  ( cd "$src" && autoconf && ./configure --prefix="$TOOLS/verilator" > configure.log 2>&1 ) \
+    || { tail -30 "$src/configure.log"; exit 1; }
+  make -C "$src" -j"$(nproc)" > "$src/make.log" 2>&1 || { tail -40 "$src/make.log"; exit 1; }
+  make -C "$src" install > /dev/null
+  rm -rf "$src"
+  strip "$TOOLS"/verilator/bin/verilator_bin* 2> /dev/null || true
+fi
+echo "verilator (testbench): $("$TOOLS/verilator/bin/verilator" --version)"
+
+# ---------------------------------------------------------------- Python
+if [ ! -x "$TOOLS/verif-venv/bin/cocotb-config" ]; then
+  python3 -m venv "$TOOLS/verif-venv"
+  "$TOOLS/verif-venv/bin/pip" install -q --upgrade pip
+  "$TOOLS/verif-venv/bin/pip" install -q "cocotb==$COCOTB_VERSION" "pyuvm==$PYUVM_VERSION" \
+    "cocotb-coverage==$COCOTB_COVERAGE_VERSION" "${RISCV_DV_PIP[@]}"
+fi
+# pyucis 0.1.3 (riscv-dv's pin) imports Structure, pointer and byref from the
+# private _ctypes module, which Python 3.14 no longer exports; the public
+# ctypes module has the same names. (Later pyucis releases fix it but pull in
+# a large dependency tree.)
+sed -i 's/^from _ctypes import/from ctypes import/' \
+  "$TOOLS"/verif-venv/lib/python3*/site-packages/ucis/lib/*.py
+# pyvsc 0.9.1 reads solver options as pyboolector.BTOR_OPT_*; the pyboolector
+# with wheels for this Python keeps them in the BtorOption enum.
+sed -i 's/pyboolector\.BTOR_OPT_/pyboolector.BtorOption.BTOR_OPT_/g' \
+  "$TOOLS"/verif-venv/lib/python3*/site-packages/vsc/model/randomizer.py
+echo "cocotb $("$TOOLS/verif-venv/bin/cocotb-config" --version), pyuvm $PYUVM_VERSION, cocotb-coverage $COCOTB_COVERAGE_VERSION"
+
+# ---------------------------------------------------------------- riscv-dv
+if [ ! -f "$TOOLS/riscv-dv/run.py" ]; then
+  dst="$TOOLS/riscv-dv"
+  rm -rf "$dst"
+  git init -q "$dst"
+  git -C "$dst" remote add origin https://github.com/chipsalliance/riscv-dv.git
+  git -C "$dst" fetch -q --depth 1 origin "$RISCV_DV_COMMIT"
+  git -C "$dst" checkout -q FETCH_HEAD
+  rm -rf "$dst/.git"
+  # Two patches to pygen (each checked to apply exactly once):
+  # - it imports pandas only to log its configuration as a table; print the
+  #   same table with tabulate instead of installing pandas and numpy (~30 MB)
+  # - its load/store streams pick the base register without the constraint
+  #   that keeps it off x0 and the reserved registers (commented out upstream,
+  #   "TODO Getting pyvsc error"); re-pick it in post_randomize instead
+  python3 - "$dst/pygen/pygen_src" <<'PY'
+import os, sys
+src = sys.argv[1]
+
+def patch(name, pairs):
+    p = os.path.join(src, name)
+    s = open(p).read()
+    for old, new in pairs:
+        assert s.count(old) == 1, f"{name} changed upstream"
+        s = s.replace(old, new)
+    open(p, "w").write(s)
+
+patch("riscv_utils.py", [
+    ("import pandas as pd\n", ""),
+    ("    df = pd.DataFrame(data, columns=['Name', 'Type', 'Size', 'Value'])\n"
+     "    df['Value'] = df['Value'].apply(str)\n"
+     "    logging.info('\\n' + tabulate(df, headers='keys', tablefmt='psql'))\n",
+     "    rows = [[n, t, z, str(v)] for n, t, z, v in data]\n"
+     "    logging.info('\\n' + tabulate(rows, headers=['Name', 'Type', 'Size', 'Value'],\n"
+     "                                  tablefmt='psql'))\n")])
+patch("riscv_load_store_instr_lib.py", [
+    ("    def post_randomize(self):\n        self.randomize_offset()\n",
+     "    def post_randomize(self):\n"
+     "        # patched by install_tools.sh: the rs1_c constraint is commented out\n"
+     "        avoid = ({int(riscv_reg_t.ZERO)} | {int(r) for r in cfg.reserved_regs}\n"
+     "                 | {int(r) for r in self.reserved_rd})\n"
+     "        if int(self.rs1_reg) in avoid:\n"
+     "            self.rs1_reg = riscv_reg_t(random.choice(\n"
+     "                [v for v in range(1, 32) if v not in avoid]))\n"
+     "        self.randomize_offset()\n")])
+PY
+fi
+echo "riscv-dv: $RISCV_DV_COMMIT"
+
 echo
-echo "Installed in $TOOLS ($(du -sh "$TOOLS" | cut -f1)). Remove with: bash $TOOLS/uninstall.sh"
+echo "Installed in $TOOLS ($(du -sh "$TOOLS" | cut -f1))."
+echo "Remove everything with: bash $TOOLS/uninstall.sh"
+echo "Remove only the week-5 tools with: bash $TOOLS/uninstall.sh week5"

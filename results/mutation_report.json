@@ -1,0 +1,1598 @@
+[
+ {
+  "id": 0,
+  "site": null,
+  "mutated": "",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 1,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 199,
+   "op": "CST10",
+   "col": 30,
+   "len": 4,
+   "rep": "1'b0",
+   "orig": "default: ctrl.illegal = 1'b1;"
+  },
+  "mutated": "default: ctrl.illegal = 1'b0;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "1 tests fail, e.g. trap"
+ },
+ {
+  "id": 2,
+  "site": {
+   "file": "rtl/core/rv_csr.sv",
+   "line": 126,
+   "op": "LCR||",
+   "col": 45,
+   "len": 2,
+   "rep": "&&",
+   "orig": "assign csr_illegal = csr_valid && (!exists || (read_only && csr_wr));"
+  },
+  "mutated": "assign csr_illegal = csr_valid && (!exists && (read_only && csr_wr));",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "2 tests fail, e.g. trap, sysregs"
+ },
+ {
+  "id": 3,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 377,
+   "op": "CST10",
+   "col": 18,
+   "len": 4,
+   "rep": "1'b0",
+   "orig": "e_exc   = 1'b1;"
+  },
+  "mutated": "e_exc   = 1'b0;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "5 tests fail, e.g. trap, rv32mi-p-lw-misaligned, rv32mi-p-ma_addr"
+ },
+ {
+  "id": 4,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 388,
+   "op": "UOI!",
+   "col": 37,
+   "len": 1,
+   "rep": "",
+   "orig": "assign e_redirect_raw = e_valid && !e_exc && (e_mispredict || e_ctrl.fence_i);"
+  },
+  "mutated": "assign e_redirect_raw = e_valid && e_exc && (e_mispredict || e_ctrl.fence_i);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 5,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 618,
+   "op": "LCR&&",
+   "col": 30,
+   "len": 2,
+   "rep": "||",
+   "orig": "w_rd_we     <= m_commit && m_ctrl.rd_we && !m_exc;"
+  },
+  "mutated": "w_rd_we     <= m_commit || m_ctrl.rd_we && !m_exc;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 6,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 176,
+   "op": "LCR&&",
+   "col": 22,
+   "len": 2,
+   "rep": "||",
+   "orig": "else if (!st_go && wr_ack) wb_count <= wb_count - 1'b1;"
+  },
+  "mutated": "else if (!st_go || wr_ack) wb_count <= wb_count - 1'b1;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 7,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 188,
+   "op": "UOI!",
+   "col": 25,
+   "len": 1,
+   "rep": "",
+   "orig": "ctrl.use_rs1 = !funct3[2];"
+  },
+  "mutated": "ctrl.use_rs1 = funct3[2];",
+  "result": "KILLED",
+  "by": "lockstep",
+  "detail": "rand_5014: MISMATCH at instruction 389"
+ },
+ {
+  "id": 8,
+  "site": {
+   "file": "rtl/mem/rv_axi_master.sv",
+   "line": 76,
+   "op": "CST01",
+   "col": 18,
+   "len": 4,
+   "rep": "1'b1",
+   "orig": "w_pend   <= 1'b0;"
+  },
+  "mutated": "w_pend   <= 1'b1;",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 9,
+  "site": {
+   "file": "rtl/core/rv_div.sv",
+   "line": 52,
+   "op": "AOR+-",
+   "col": 43,
+   "len": 3,
+   "rep": " - ",
+   "orig": "assign a_mag = (is_signed && a[31]) ? (~a + 32'd1) : a;"
+  },
+  "mutated": "assign a_mag = (is_signed && a[31]) ? (~a - 32'd1) : a;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "2 tests fail, e.g. rv32um-p-div, rv32um-p-rem"
+ },
+ {
+  "id": 10,
+  "site": {
+   "file": "rtl/mem/rv_axi_master.sv",
+   "line": 93,
+   "op": "LCR||",
+   "col": 24,
+   "len": 2,
+   "rep": "&&",
+   "orig": "if ((!aw_pend || m_awready) && (!w_pend || m_wready)) ws <= W_RESP;"
+  },
+  "mutated": "if ((!aw_pend && m_awready) && (!w_pend || m_wready)) ws <= W_RESP;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "17 tests fail, e.g. branch, fwd, late_addr"
+ },
+ {
+  "id": 11,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 539,
+   "op": "ROR!=",
+   "col": 47,
+   "len": 2,
+   "rep": "==",
+   "orig": "assign csr_valid = m_valid && (m_ctrl.csr_op != CSR_NONE) && !m_exc_in;"
+  },
+  "mutated": "assign csr_valid = m_valid && (m_ctrl.csr_op == CSR_NONE) && !m_exc_in;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 12,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 550,
+   "op": "LCR||",
+   "col": 32,
+   "len": 2,
+   "rep": "&&",
+   "orig": "assign redirect_m = trap_take || mret_take;"
+  },
+  "mutated": "assign redirect_m = trap_take && mret_take;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 13,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 406,
+   "op": "UOI!",
+   "col": 66,
+   "len": 1,
+   "rep": "",
+   "orig": "assign dmem_req   = e_valid && e_mem_op && !e_exc && !hold_e && !redirect_m;"
+  },
+  "mutated": "assign dmem_req   = e_valid && e_mem_op && !e_exc && !hold_e && redirect_m;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 14,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 139,
+   "op": "UOI!",
+   "col": 23,
+   "len": 1,
+   "rep": "",
+   "orig": "else if (hold_f || !f_valid)   pc_next = pc_f;"
+  },
+  "mutated": "else if (hold_f || f_valid)   pc_next = pc_f;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 15,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 107,
+   "op": "LCR&&",
+   "col": 26,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign st_go     = idle && p_valid &&  p_we && !wb_full;"
+  },
+  "mutated": "assign st_go     = idle || p_valid &&  p_we && !wb_full;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "64 tests fail, e.g. counters, fwd, late_addr"
+ },
+ {
+  "id": 16,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 431,
+   "op": "UOI!",
+   "col": 59,
+   "len": 1,
+   "rep": "",
+   "orig": "assign div_start = e_is_div && !div_busy && !div_done && !redirect_m;"
+  },
+  "mutated": "assign div_start = e_is_div && !div_busy && !div_done && redirect_m;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "8 tests fail, e.g. branch, late_addr, muldiv"
+ },
+ {
+  "id": 17,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 406,
+   "op": "LCR&&",
+   "col": 52,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign dmem_req   = e_valid && e_mem_op && !e_exc && !hold_e && !redirect_m;"
+  },
+  "mutated": "assign dmem_req   = e_valid && e_mem_op && !e_exc || !hold_e && !redirect_m;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 18,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 173,
+   "op": "AOR+-",
+   "col": 36,
+   "len": 3,
+   "rep": " - ",
+   "orig": "if (st_go)  wb_tail <= wb_tail + 1'b1;"
+  },
+  "mutated": "if (st_go)  wb_tail <= wb_tail - 1'b1;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "3 tests fail, e.g. memsys, mmio, rv32ui-p-fence_i"
+ },
+ {
+  "id": 19,
+  "site": {
+   "file": "rtl/mem/rv_icache.sv",
+   "line": 81,
+   "op": "AOR+-",
+   "col": 30,
+   "len": 3,
+   "rep": " - ",
+   "orig": "fill_word <= fill_word + 2'd1;"
+  },
+  "mutated": "fill_word <= fill_word - 2'd1;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 20,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 106,
+   "op": "LCR&&",
+   "col": 37,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign ld_unc    = idle && p_valid && !p_we && !cacheable;"
+  },
+  "mutated": "assign ld_unc    = idle && p_valid || !p_we && !cacheable;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 21,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 105,
+   "op": "LCR&&",
+   "col": 60,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign ld_miss   = idle && p_valid && !p_we &&  cacheable && !hit;"
+  },
+  "mutated": "assign ld_miss   = idle && p_valid && !p_we &&  cacheable || !hit;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 22,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 339,
+   "op": "LCR||",
+   "col": 49,
+   "len": 2,
+   "rep": "&&",
+   "orig": "assign jump_taken  = e_ctrl.jal || e_ctrl.jalr || br_taken;"
+  },
+  "mutated": "assign jump_taken  = e_ctrl.jal || e_ctrl.jalr && br_taken;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 23,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 103,
+   "op": "ROR==",
+   "col": 28,
+   "len": 2,
+   "rep": "!=",
+   "orig": "assign idle      = (state == S_IDLE);"
+  },
+  "mutated": "assign idle      = (state != S_IDLE);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 24,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 105,
+   "op": "UOI!",
+   "col": 63,
+   "len": 1,
+   "rep": "",
+   "orig": "assign ld_miss   = idle && p_valid && !p_we &&  cacheable && !hit;"
+  },
+  "mutated": "assign ld_miss   = idle && p_valid && !p_we &&  cacheable && hit;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "23 tests fail, e.g. fwd, late_addr, load_use"
+ },
+ {
+  "id": 25,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 476,
+   "op": "CST01",
+   "col": 22,
+   "len": 4,
+   "rep": "1'b1",
+   "orig": "m_mispredict <= 1'b0;"
+  },
+  "mutated": "m_mispredict <= 1'b1;",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 26,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 213,
+   "op": "LCR||",
+   "col": 29,
+   "len": 2,
+   "rep": "&&",
+   "orig": "d_exc   = d_ctrl.illegal || d_ctrl.ecall || d_ctrl.ebreak;"
+  },
+  "mutated": "d_exc   = d_ctrl.illegal && d_ctrl.ecall || d_ctrl.ebreak;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 27,
+  "site": {
+   "file": "rtl/core/rv_div.sv",
+   "line": 61,
+   "op": "UOI!",
+   "col": 8,
+   "len": 1,
+   "rep": "",
+   "orig": "if (!rst_n) begin"
+  },
+  "mutated": "if (rst_n) begin",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "8 tests fail, e.g. branch, late_addr, muldiv"
+ },
+ {
+  "id": 28,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 31,
+   "op": "CST01",
+   "col": 85,
+   "len": 4,
+   "rep": "1'b1",
+   "orig": "assign imm_j = {{11{instr[31]}}, instr[31], instr[19:12], instr[20], instr[30:21], 1'b0};"
+  },
+  "mutated": "assign imm_j = {{11{instr[31]}}, instr[31], instr[19:12], instr[20], instr[30:21], 1'b1};",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "11 tests fail, e.g. branch, fwd, hpm"
+ },
+ {
+  "id": 29,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 548,
+   "op": "LCR&&",
+   "col": 31,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign trap_take  = m_commit && m_exc;"
+  },
+  "mutated": "assign trap_take  = m_commit || m_exc;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 30,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 157,
+   "op": "CST10",
+   "col": 36,
+   "len": 4,
+   "rep": "1'b0",
+   "orig": "default: ctrl.illegal = 1'b1;"
+  },
+  "mutated": "default: ctrl.illegal = 1'b0;",
+  "result": "KILLED",
+  "by": "unit",
+  "detail": "tb_decoder: no UNIT PASS"
+ },
+ {
+  "id": 31,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 194,
+   "op": "LCR||",
+   "col": 48,
+   "len": 2,
+   "rep": "&&",
+   "orig": "ctrl.csr_wr  = (funct3[1:0] == 2'b01) || (rs1 != 5'd0);"
+  },
+  "mutated": "ctrl.csr_wr  = (funct3[1:0] == 2'b01) && (rs1 != 5'd0);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "6 tests fail, e.g. counters, mstatus, trap"
+ },
+ {
+  "id": 32,
+  "site": {
+   "file": "rtl/core/rv_csr.sv",
+   "line": 82,
+   "op": "LCR&&",
+   "col": 58,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign is_hpmcounter  = (csr_addr[11:5] == 7'b1011_000) && (hpm_n >= 5'd3);"
+  },
+  "mutated": "assign is_hpmcounter  = (csr_addr[11:5] == 7'b1011_000) || (hpm_n >= 5'd3);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "8 tests fail, e.g. counters, trap, hpm"
+ },
+ {
+  "id": 33,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 129,
+   "op": "UOI!",
+   "col": 8,
+   "len": 1,
+   "rep": "",
+   "orig": "if (!rst_n) begin"
+  },
+  "mutated": "if (rst_n) begin",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 34,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 183,
+   "op": "ROR==",
+   "col": 28,
+   "len": 2,
+   "rep": "!=",
+   "orig": "end else if (funct3 == 3'b100) begin"
+  },
+  "mutated": "end else if (funct3 != 3'b100) begin",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 35,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 249,
+   "op": "CST01",
+   "col": 20,
+   "len": 4,
+   "rep": "1'b1",
+   "orig": "e_exc_in   <= 1'b0;"
+  },
+  "mutated": "e_exc_in   <= 1'b1;",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 36,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 65,
+   "op": "CST10",
+   "col": 24,
+   "len": 4,
+   "rep": "1'b0",
+   "orig": "ctrl.jal      = 1'b1;"
+  },
+  "mutated": "ctrl.jal      = 1'b0;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 37,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 116,
+   "op": "ROR==",
+   "col": 26,
+   "len": 2,
+   "rep": "!=",
+   "orig": "assign rd_addr = (state == S_FILL) ? {p_addr[31:4], fill_word, 2'b00}"
+  },
+  "mutated": "assign rd_addr = (state != S_FILL) ? {p_addr[31:4], fill_word, 2'b00}",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "6 tests fail, e.g. late_addr, load_use, memsys"
+ },
+ {
+  "id": 38,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 650,
+   "op": "LCR||",
+   "col": 65,
+   "len": 2,
+   "rep": "&&",
+   "orig": "((d_ctrl.use_rs1 && d_ctrl.rs1 == e_ctrl.rd) ||"
+  },
+  "mutated": "((d_ctrl.use_rs1 && d_ctrl.rs1 == e_ctrl.rd) &&",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "28 tests fail, e.g. counters, late_addr, load_use"
+ },
+ {
+  "id": 39,
+  "site": {
+   "file": "rtl/mem/rv_axi_master.sv",
+   "line": 101,
+   "op": "LCR&&",
+   "col": 36,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign m_awvalid = (ws == W_SEND) && aw_pend;"
+  },
+  "mutated": "assign m_awvalid = (ws == W_SEND) || aw_pend;",
+  "result": "KILLED",
+  "by": "lockstep",
+  "detail": "rand_5001: hangs or fails"
+ },
+ {
+  "id": 40,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 649,
+   "op": "LCR&&",
+   "col": 65,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign load_use = d_valid && e_valid && e_ctrl.rd_we && e_late &&"
+  },
+  "mutated": "assign load_use = d_valid && e_valid && e_ctrl.rd_we && e_late ||",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 41,
+  "site": {
+   "file": "rtl/core/rv_csr.sv",
+   "line": 125,
+   "op": "ROR==",
+   "col": 40,
+   "len": 2,
+   "rep": "!=",
+   "orig": "assign read_only   = (csr_addr[11:10] == 2'b11);"
+  },
+  "mutated": "assign read_only   = (csr_addr[11:10] != 2'b11);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 42,
+  "site": {
+   "file": "rtl/core/rv_mul.sv",
+   "line": 54,
+   "op": "UOI!",
+   "col": 8,
+   "len": 1,
+   "rep": "",
+   "orig": "if (!rst_n) begin"
+  },
+  "mutated": "if (rst_n) begin",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "6 tests fail, e.g. late_addr, muldiv, rv32um-p-mul"
+ },
+ {
+  "id": 43,
+  "site": {
+   "file": "rtl/core/rv_bpred.sv",
+   "line": 85,
+   "op": "AOR-+",
+   "col": 31,
+   "len": 3,
+   "rep": " + ",
+   "orig": "return (c == 2'b00) ? c : c - 2'b01;"
+  },
+  "mutated": "return (c == 2'b00) ? c : c + 2'b01;",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 44,
+  "site": {
+   "file": "rtl/core/rv_div.sv",
+   "line": 80,
+   "op": "LCR&&",
+   "col": 51,
+   "len": 2,
+   "rep": "||",
+   "orig": "neg_q    <= is_signed && (a[31] ^ b[31]) && (b != 32'd0);"
+  },
+  "mutated": "neg_q    <= is_signed && (a[31] ^ b[31]) || (b != 32'd0);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "6 tests fail, e.g. branch, late_addr, muldiv"
+ },
+ {
+  "id": 45,
+  "site": {
+   "file": "rtl/core/rv_csr.sv",
+   "line": 157,
+   "op": "AOR+-",
+   "col": 30,
+   "len": 3,
+   "rep": " - ",
+   "orig": "minstret_next = minstret_q + {63'd0, instret_inc && !inhibit_ir};"
+  },
+  "mutated": "minstret_next = minstret_q - {63'd0, instret_inc && !inhibit_ir};",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "2 tests fail, e.g. counters, rv32mi-p-instret_overflow"
+ },
+ {
+  "id": 46,
+  "site": {
+   "file": "rtl/core/rv_csr.sv",
+   "line": 171,
+   "op": "CST01",
+   "col": 22,
+   "len": 4,
+   "rep": "1'b1",
+   "orig": "mstatus_mie  <= 1'b0;"
+  },
+  "mutated": "mstatus_mie  <= 1'b1;",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 47,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 111,
+   "op": "LCR||",
+   "col": 23,
+   "len": 2,
+   "rep": "&&",
+   "orig": "assign stall = !idle || ld_miss || ld_unc || st_block;"
+  },
+  "mutated": "assign stall = !idle && ld_miss || ld_unc || st_block;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "22 tests fail, e.g. fwd, late_addr, load_use"
+ },
+ {
+  "id": 48,
+  "site": {
+   "file": "rtl/core/rv_bpred.sv",
+   "line": 69,
+   "op": "LCR&&",
+   "col": 29,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign pred_taken  = l_hit && (!btb_is_br[l_bi] || bht[l_hi][1]);"
+  },
+  "mutated": "assign pred_taken  = l_hit || (!btb_is_br[l_bi] || bht[l_hi][1]);",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 49,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 84,
+   "op": "LCR&&",
+   "col": 32,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign hit       = valid[idx] && (tags[idx] == p_addr[31 -: TW]);"
+  },
+  "mutated": "assign hit       = valid[idx] || (tags[idx] == p_addr[31 -: TW]);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "1 tests fail, e.g. memsys"
+ },
+ {
+  "id": 50,
+  "site": {
+   "file": "rtl/mem/rv_axi_master.sv",
+   "line": 137,
+   "op": "UOI!",
+   "col": 51,
+   "len": 1,
+   "rep": "",
+   "orig": "assign ic_ack    = (rs == R_DATA) && m_rvalid && !r_dside;"
+  },
+  "mutated": "assign ic_ack    = (rs == R_DATA) && m_rvalid && r_dside;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 51,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 574,
+   "op": "UOI!",
+   "col": 31,
+   "len": 1,
+   "rep": "",
+   "orig": "m_commit && !m_exc && m_mispredict})"
+  },
+  "mutated": "m_commit && m_exc && m_mispredict})",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "1 tests fail, e.g. hpm"
+ },
+ {
+  "id": 52,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 142,
+   "op": "ROR==",
+   "col": 28,
+   "len": 2,
+   "rep": "!=",
+   "orig": "end else if (funct7 == 7'b0000000) begin"
+  },
+  "mutated": "end else if (funct7 != 7'b0000000) begin",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "23 tests fail, e.g. counters, fwd, load_use"
+ },
+ {
+  "id": 53,
+  "site": {
+   "file": "rtl/mem/rv_icache.sv",
+   "line": 73,
+   "op": "UOI!",
+   "col": 10,
+   "len": 1,
+   "rep": "",
+   "orig": "if (!stall) begin"
+  },
+  "mutated": "if (stall) begin",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 54,
+  "site": {
+   "file": "rtl/core/rv_csr.sv",
+   "line": 150,
+   "op": "LCR&&",
+   "col": 19,
+   "len": 2,
+   "rep": "||",
+   "orig": "if (do_write && hpm_impl && hpm_k == 2'(k)) begin"
+  },
+  "mutated": "if (do_write || hpm_impl && hpm_k == 2'(k)) begin",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "1 tests fail, e.g. hpm"
+ },
+ {
+  "id": 55,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 175,
+   "op": "ROR==",
+   "col": 19,
+   "len": 2,
+   "rep": "!=",
+   "orig": "if (funct3 == 3'b000) begin"
+  },
+  "mutated": "if (funct3 != 3'b000) begin",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 56,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 418,
+   "op": "UOI!",
+   "col": 13,
+   "len": 1,
+   "rep": "",
+   "orig": ".en     (!hold_m),"
+  },
+  "mutated": ".en     (hold_m),",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "6 tests fail, e.g. late_addr, muldiv, rv32um-p-mul"
+ },
+ {
+  "id": 57,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 395,
+   "op": "LCR||",
+   "col": 45,
+   "len": 2,
+   "rep": "&&",
+   "orig": "assign e_is_cf = (e_ctrl.br_op != BR_NONE) || e_ctrl.jal || e_ctrl.jalr;"
+  },
+  "mutated": "assign e_is_cf = (e_ctrl.br_op != BR_NONE) && e_ctrl.jal || e_ctrl.jalr;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "1 tests fail, e.g. hpm"
+ },
+ {
+  "id": 58,
+  "site": {
+   "file": "rtl/core/rv_csr.sv",
+   "line": 83,
+   "op": "LCR&&",
+   "col": 58,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign is_hpmcounterh = (csr_addr[11:5] == 7'b1011_100) && (hpm_n >= 5'd3);"
+  },
+  "mutated": "assign is_hpmcounterh = (csr_addr[11:5] == 7'b1011_100) || (hpm_n >= 5'd3);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "3 tests fail, e.g. trap, hpm, sysregs"
+ },
+ {
+  "id": 59,
+  "site": {
+   "file": "rtl/mem/rv_axi_master.sv",
+   "line": 84,
+   "op": "CST10",
+   "col": 22,
+   "len": 4,
+   "rep": "1'b0",
+   "orig": "aw_pend  <= 1'b1;"
+  },
+  "mutated": "aw_pend  <= 1'b0;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 60,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 292,
+   "op": "ROR==",
+   "col": 11,
+   "len": 2,
+   "rep": "!=",
+   "orig": "if (rs == 5'd0) return 32'd0;"
+  },
+  "mutated": "if (rs != 5'd0) return 32'd0;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 61,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 218,
+   "op": "CST01",
+   "col": 23,
+   "len": 4,
+   "rep": "1'b1",
+   "orig": "ctrl.jalr      = 1'b0;"
+  },
+  "mutated": "ctrl.jalr      = 1'b1;",
+  "result": "KILLED",
+  "by": "unit",
+  "detail": "tb_decoder: no UNIT PASS"
+ },
+ {
+  "id": 62,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 603,
+   "op": "CST01",
+   "col": 21,
+   "len": 4,
+   "rep": "1'b1",
+   "orig": "w_trap      <= 1'b0;"
+  },
+  "mutated": "w_trap      <= 1'b1;",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 63,
+  "site": {
+   "file": "rtl/mem/rv_icache.sv",
+   "line": 58,
+   "op": "LCR&&",
+   "col": 39,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign miss      = !filling && req_v && !hit;"
+  },
+  "mutated": "assign miss      = !filling && req_v || !hit;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 64,
+  "site": {
+   "file": "rtl/mem/rv_icache.sv",
+   "line": 60,
+   "op": "LCR&&",
+   "col": 40,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign fill_last = filling && mem_ack && (fill_word == 2'd3);"
+  },
+  "mutated": "assign fill_last = filling && mem_ack || (fill_word == 2'd3);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 65,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 432,
+   "op": "UOI!",
+   "col": 33,
+   "len": 1,
+   "rep": "",
+   "orig": "assign div_stall = e_is_div && !div_done;"
+  },
+  "mutated": "assign div_stall = e_is_div && div_done;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "8 tests fail, e.g. branch, late_addr, muldiv"
+ },
+ {
+  "id": 66,
+  "site": {
+   "file": "rtl/core/rv_csr.sv",
+   "line": 118,
+   "op": "UOI!",
+   "col": 10,
+   "len": 1,
+   "rep": "",
+   "orig": "if (!hpm_impl)           old_value = '0;"
+  },
+  "mutated": "if (hpm_impl)           old_value = '0;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "1 tests fail, e.g. hpm"
+ },
+ {
+  "id": 67,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 89,
+   "op": "CST10",
+   "col": 34,
+   "len": 4,
+   "rep": "1'b0",
+   "orig": "default: ctrl.illegal = 1'b1;"
+  },
+  "mutated": "default: ctrl.illegal = 1'b0;",
+  "result": "KILLED",
+  "by": "unit",
+  "detail": "tb_decoder: no UNIT PASS"
+ },
+ {
+  "id": 68,
+  "site": {
+   "file": "rtl/mem/rv_icache.sv",
+   "line": 59,
+   "op": "LCR||",
+   "col": 29,
+   "len": 2,
+   "rep": "&&",
+   "orig": "assign stall     = filling || miss;"
+  },
+  "mutated": "assign stall     = filling && miss;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 69,
+  "site": {
+   "file": "rtl/core/rv_csr.sv",
+   "line": 204,
+   "op": "BOR&|",
+   "col": 52,
+   "len": 3,
+   "rep": " | ",
+   "orig": "CSR_MIE:       mie_q          <= new_value & MIE_MASK;"
+  },
+  "mutated": "CSR_MIE:       mie_q          <= new_value | MIE_MASK;",
+  "result": "KILLED",
+  "by": "lockstep",
+  "detail": "rand_5001: MISMATCH at instruction 83"
+ },
+ {
+  "id": 70,
+  "site": {
+   "file": "rtl/core/rv_csr.sv",
+   "line": 194,
+   "op": "CST01",
+   "col": 24,
+   "len": 4,
+   "rep": "1'b1",
+   "orig": "mstatus_mie  <= 1'b0;"
+  },
+  "mutated": "mstatus_mie  <= 1'b1;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "1 tests fail, e.g. mstatus"
+ },
+ {
+  "id": 71,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 299,
+   "op": "LCR&&",
+   "col": 26,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign m_fwd1 = m_valid && m_ctrl.rd_we && (m_ctrl.rd == e_ctrl.rs1);"
+  },
+  "mutated": "assign m_fwd1 = m_valid || m_ctrl.rd_we && (m_ctrl.rd == e_ctrl.rs1);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 72,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 146,
+   "op": "UOI!",
+   "col": 8,
+   "len": 1,
+   "rep": "",
+   "orig": "if (!rst_n) begin"
+  },
+  "mutated": "if (rst_n) begin",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 73,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 177,
+   "op": "CST10",
+   "col": 41,
+   "len": 4,
+   "rep": "1'b0",
+   "orig": "32'h0000_0073: ctrl.ecall  = 1'b1;"
+  },
+  "mutated": "32'h0000_0073: ctrl.ecall  = 1'b0;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 74,
+  "site": {
+   "file": "rtl/core/rv_bpred.sv",
+   "line": 85,
+   "op": "ROR==",
+   "col": 14,
+   "len": 2,
+   "rep": "!=",
+   "orig": "return (c == 2'b00) ? c : c - 2'b01;"
+  },
+  "mutated": "return (c != 2'b00) ? c : c - 2'b01;",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 75,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 475,
+   "op": "UOI!",
+   "col": 8,
+   "len": 1,
+   "rep": "",
+   "orig": "if (!rst_n) begin"
+  },
+  "mutated": "if (rst_n) begin",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 76,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 406,
+   "op": "UOI!",
+   "col": 55,
+   "len": 1,
+   "rep": "",
+   "orig": "assign dmem_req   = e_valid && e_mem_op && !e_exc && !hold_e && !redirect_m;"
+  },
+  "mutated": "assign dmem_req   = e_valid && e_mem_op && !e_exc && hold_e && !redirect_m;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 77,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 373,
+   "op": "CST10",
+   "col": 18,
+   "len": 4,
+   "rep": "1'b0",
+   "orig": "e_exc   = 1'b1;"
+  },
+  "mutated": "e_exc   = 1'b0;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "2 tests fail, e.g. trap, rv32mi-p-ma_fetch"
+ },
+ {
+  "id": 78,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 195,
+   "op": "LCR||",
+   "col": 48,
+   "len": 2,
+   "rep": "&&",
+   "orig": "ctrl.csr_rd  = (funct3[1:0] != 2'b01) || (rd != 5'd0);"
+  },
+  "mutated": "ctrl.csr_rd  = (funct3[1:0] != 2'b01) && (rd != 5'd0);",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 79,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 148,
+   "op": "CST01",
+   "col": 17,
+   "len": 4,
+   "rep": "1'b1",
+   "orig": "f_valid <= 1'b0;"
+  },
+  "mutated": "f_valid <= 1'b1;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 80,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 388,
+   "op": "LCR&&",
+   "col": 34,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign e_redirect_raw = e_valid && !e_exc && (e_mispredict || e_ctrl.fence_i);"
+  },
+  "mutated": "assign e_redirect_raw = e_valid || !e_exc && (e_mispredict || e_ctrl.fence_i);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 81,
+  "site": {
+   "file": "rtl/mem/rv_axi_master.sv",
+   "line": 101,
+   "op": "ROR==",
+   "col": 25,
+   "len": 2,
+   "rep": "!=",
+   "orig": "assign m_awvalid = (ws == W_SEND) && aw_pend;"
+  },
+  "mutated": "assign m_awvalid = (ws != W_SEND) && aw_pend;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 82,
+  "site": {
+   "file": "rtl/mem/rv_axi_master.sv",
+   "line": 122,
+   "op": "LCR&&",
+   "col": 34,
+   "len": 2,
+   "rep": "||",
+   "orig": "R_IDLE: if (reads_allowed && (dc_req || ic_req)) begin"
+  },
+  "mutated": "R_IDLE: if (reads_allowed || (dc_req || ic_req)) begin",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 83,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 181,
+   "op": "UOI!",
+   "col": 37,
+   "len": 1,
+   "rep": "",
+   "orig": "if (state == S_FILL && rd_ack && !fill_last) fill_buf[fill_word] <= rd_data;"
+  },
+  "mutated": "if (state == S_FILL && rd_ack && fill_last) fill_buf[fill_word] <= rd_data;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "23 tests fail, e.g. fwd, late_addr, load_use"
+ },
+ {
+  "id": 84,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 176,
+   "op": "CST10",
+   "col": 56,
+   "len": 4,
+   "rep": "1'b0",
+   "orig": "else if (!st_go && wr_ack) wb_count <= wb_count - 1'b1;"
+  },
+  "mutated": "else if (!st_go && wr_ack) wb_count <= wb_count - 1'b0;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "17 tests fail, e.g. branch, fwd, late_addr"
+ },
+ {
+  "id": 85,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 394,
+   "op": "LCR&&",
+   "col": 27,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign e_fire  = e_valid && !e_exc && !hold_e && !redirect_m;"
+  },
+  "mutated": "assign e_fire  = e_valid || !e_exc && !hold_e && !redirect_m;",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 86,
+  "site": {
+   "file": "rtl/core/rv_div.sv",
+   "line": 82,
+   "op": "LCR||",
+   "col": 37,
+   "len": 2,
+   "rep": "&&",
+   "orig": "want_rem <= (op == MD_REM) || (op == MD_REMU);"
+  },
+  "mutated": "want_rem <= (op == MD_REM) && (op == MD_REMU);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "3 tests fail, e.g. muldiv, rv32um-p-rem, rv32um-p-remu"
+ },
+ {
+  "id": 87,
+  "site": {
+   "file": "rtl/mem/rv_axi_master.sv",
+   "line": 113,
+   "op": "UOI!",
+   "col": 43,
+   "len": 1,
+   "rep": "",
+   "orig": "assign reads_allowed = (ws == W_IDLE) && !wr_req;"
+  },
+  "mutated": "assign reads_allowed = (ws == W_IDLE) && wr_req;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 88,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 431,
+   "op": "LCR&&",
+   "col": 30,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign div_start = e_is_div && !div_busy && !div_done && !redirect_m;"
+  },
+  "mutated": "assign div_start = e_is_div || !div_busy && !div_done && !redirect_m;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "8 tests fail, e.g. branch, late_addr, muldiv"
+ },
+ {
+  "id": 89,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 315,
+   "op": "ROR==",
+   "col": 29,
+   "len": 2,
+   "rep": "!=",
+   "orig": "alu_b = (e_ctrl.op_b_sel == OPB_RS2) ? e_rs2_fwd : e_ctrl.imm;"
+  },
+  "mutated": "alu_b = (e_ctrl.op_b_sel != OPB_RS2) ? e_rs2_fwd : e_ctrl.imm;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 90,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 175,
+   "op": "AOR+-",
+   "col": 53,
+   "len": 3,
+   "rep": " - ",
+   "orig": "if (st_go && !wr_ack)      wb_count <= wb_count + 1'b1;"
+  },
+  "mutated": "if (st_go && !wr_ack)      wb_count <= wb_count - 1'b1;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "2 tests fail, e.g. memsys, mmio"
+ },
+ {
+  "id": 91,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 389,
+   "op": "UOI!",
+   "col": 44,
+   "len": 1,
+   "rep": "",
+   "orig": "assign redirect_e     = e_redirect_raw && !hold_e && !redirect_m;"
+  },
+  "mutated": "assign redirect_e     = e_redirect_raw && hold_e && !redirect_m;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 92,
+  "site": {
+   "file": "rtl/mem/rv_axi_master.sv",
+   "line": 136,
+   "op": "ROR==",
+   "col": 25,
+   "len": 2,
+   "rep": "!=",
+   "orig": "assign m_rready  = (rs == R_DATA);"
+  },
+  "mutated": "assign m_rready  = (rs != R_DATA);",
+  "result": "SURVIVED",
+  "detail": ""
+ },
+ {
+  "id": 93,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 432,
+   "op": "LCR&&",
+   "col": 30,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign div_stall = e_is_div && !div_done;"
+  },
+  "mutated": "assign div_stall = e_is_div || !div_done;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 94,
+  "site": {
+   "file": "rtl/mem/rv_axi_master.sv",
+   "line": 134,
+   "op": "ROR==",
+   "col": 25,
+   "len": 2,
+   "rep": "!=",
+   "orig": "assign m_arvalid = (rs == R_ADDR);"
+  },
+  "mutated": "assign m_arvalid = (rs != R_ADDR);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 95,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 210,
+   "op": "CST01",
+   "col": 23,
+   "len": 4,
+   "rep": "1'b1",
+   "orig": "ctrl.mem_read  = 1'b0;"
+  },
+  "mutated": "ctrl.mem_read  = 1'b1;",
+  "result": "KILLED",
+  "by": "unit",
+  "detail": "tb_decoder: no UNIT PASS"
+ },
+ {
+  "id": 96,
+  "site": {
+   "file": "rtl/core/rv_decoder.sv",
+   "line": 108,
+   "op": "ROR==",
+   "col": 61,
+   "len": 2,
+   "rep": "!=",
+   "orig": "ctrl.illegal   = (funct3[2] == 1'b1) || (funct3[1:0] == 2'b11);"
+  },
+  "mutated": "ctrl.illegal   = (funct3[2] == 1'b1) || (funct3[1:0] != 2'b11);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ },
+ {
+  "id": 97,
+  "site": {
+   "file": "rtl/mem/rv_dcache.sv",
+   "line": 144,
+   "op": "CST01",
+   "col": 38,
+   "len": 4,
+   "rep": "1'b1",
+   "orig": "if (ld_hit || st_go) p_valid <= 1'b0;"
+  },
+  "mutated": "if (ld_hit || st_go) p_valid <= 1'b1;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "14 tests fail, e.g. branch, fwd, late_addr"
+ },
+ {
+  "id": 98,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 391,
+   "op": "LCR&&",
+   "col": 37,
+   "len": 2,
+   "rep": "||",
+   "orig": "assign fence_i        = redirect_e && e_ctrl.fence_i;"
+  },
+  "mutated": "assign fence_i        = redirect_e || e_ctrl.fence_i;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "2 tests fail, e.g. branch, rv32ui-p-fence_i"
+ },
+ {
+  "id": 99,
+  "site": {
+   "file": "rtl/core/rv_core.sv",
+   "line": 647,
+   "op": "ROR==",
+   "col": 33,
+   "len": 2,
+   "rep": "!=",
+   "orig": "(e_ctrl.wb_sel == WB_CSR);"
+  },
+  "mutated": "(e_ctrl.wb_sel != WB_CSR);",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "15 tests fail, e.g. counters, late_addr, load_use"
+ },
+ {
+  "id": 100,
+  "site": {
+   "file": "rtl/mem/rv_axi_master.sv",
+   "line": 137,
+   "op": "ROR==",
+   "col": 25,
+   "len": 2,
+   "rep": "!=",
+   "orig": "assign ic_ack    = (rs == R_DATA) && m_rvalid && !r_dside;"
+  },
+  "mutated": "assign ic_ack    = (rs != R_DATA) && m_rvalid && !r_dside;",
+  "result": "KILLED",
+  "by": "tests",
+  "detail": "75 tests fail, e.g. branch, counters, fwd"
+ }
+]

@@ -1,10 +1,12 @@
-test      result     cycles   instret    cpi  note
-branch    PASS         1229       191  6.435  
-counters  PASS          967       142  6.810  
-fwd       PASS         1224       190  6.442  
-load_use  PASS         1128       169  6.675  
-memsys    PASS         1670       367  4.550  
-muldiv    PASS         1617       204  7.926  
-trap      PASS         1668       403  4.139  
+test       result     cycles   instret    cpi  note
+branch     PASS         1229       191  6.435  
+counters   PASS          967       142  6.810  
+fwd        PASS         1224       190  6.442  
+late_addr  PASS         2007       295  6.803  
+load_use   PASS         1128       169  6.675  
+memsys     PASS         1670       367  4.550  
+mstatus    PASS          869       147  5.912  
+muldiv     PASS         1617       204  7.926  
+trap       PASS         1668       403  4.139  
 
-7 passed, 0 failed, 0 skipped, 7 total
+9 passed, 0 failed, 0 skipped, 9 total

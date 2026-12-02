@@ -1,8 +1,8 @@
 riscv-formal: 57 of 57 checks run pass
-solver time 15 h 11 min in total; slowest bus_dmem_ch0 (373 min)
+solver time 18 h 58 min in total; slowest bus_dmem_ch0 (599 min)
 
 check                    result      depth  seconds  detail
-bus_dmem_ch0             PASS           20    22387  
+bus_dmem_ch0             PASS           20    35991  
 bus_imem_ch0             PASS           20      773  
 causal_ch0               PASS           20       11  
 causal_mem_ch0           PASS           20       12  

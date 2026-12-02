@@ -1,8 +1,10 @@
 branch                       MATCH          191  core_exit=ok spike_exit=ok  
 counters                     MATCH          142  core_exit=ok spike_exit=ok  
 fwd                          MATCH          190  core_exit=ok spike_exit=ok  
+late_addr                    MATCH          295  core_exit=ok spike_exit=ok  
 load_use                     MATCH          169  core_exit=ok spike_exit=ok  
 memsys                       MATCH          367  core_exit=ok spike_exit=ok  
+mstatus                      MATCH          147  core_exit=ok spike_exit=ok  
 muldiv                       MATCH          204  core_exit=ok spike_exit=ok  
 trap                         MATCH          403  core_exit=ok spike_exit=ok  
 rv32ui-p-add                 MATCH          501  core_exit=ok spike_exit=ok  
@@ -72,4 +74,4 @@ rv32mi-p-shamt               MATCH          103  core_exit=ok spike_exit=ok
 rv32mi-p-sw-misaligned       MATCH          175  core_exit=ok spike_exit=ok  
 rv32mi-p-zicntr              MATCH          145  core_exit=ok spike_exit=ok  
 
-72 of 73 programs match Spike, 21462 instructions compared, 0 mismatches, 1 known spec differences
+74 of 75 programs match Spike, 21904 instructions compared, 0 mismatches, 1 known spec differences

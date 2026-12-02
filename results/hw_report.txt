@@ -1,5 +1,6 @@
-test  result     cycles   instret    cpi  note
-hpm   PASS         1153       192  6.005  
-mmio  PASS         1057       148  7.142  
+test     result     cycles   instret    cpi  note
+hpm      PASS         1260       214  5.888  
+mmio     PASS         1057       148  7.142  
+sysregs  PASS         1022       164  6.232  
 
-2 passed, 0 failed, 0 skipped, 2 total
+3 passed, 0 failed, 0 skipped, 3 total

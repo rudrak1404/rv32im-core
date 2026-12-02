@@ -13,6 +13,10 @@
 #   make perf        tests/perf/*.S in the four CACHED x BPRED configurations
 #   make formal      riscv-formal checks on the core (SymbiYosys)
 #   make sva         proofs of the AXI master and D-cache properties
+#   make riscvdv     riscv-dv (pygen) programs, validated on Spike
+#   make uvm         pyuvm testbench: Spike scoreboard + functional coverage
+#   make mutation    scripted mutation campaign (MUTANTS single-operator bugs)
+#   make equiv       equivalence miters against ultraembedded's riscv_core
 #   make synth-smoke sv2v + Yosys generic synthesis: cell count only
 #   make all         lint + unit + isa + directed + hw
 #
@@ -25,8 +29,7 @@
 #   SIMARGS=...       extra simulator plusargs, e.g. SIMARGS=+axi_stall=30
 #   RESULTS=results   directory for the reports
 #
-# Not yet available (tools not installed): make pnr (ORFS), make uvm
-# (commercial simulator).
+# Not yet available (tools not installed): make pnr (ORFS).
 
 SHELL := /bin/bash
 
@@ -53,7 +56,8 @@ RT_ENV := -I$(RT)/env/p -I$(RT)/isa/macros/scalar -T$(RT)/env/p/link.ld
 
 PY := python3
 
-.PHONY: all lint unit sim isa directed hw perf negctl check-spike lockstep random compliance formal sva synth-smoke clean
+.PHONY: all lint unit sim isa directed hw perf negctl check-spike lockstep random compliance formal sva \
+        check-venv riscvdv uvm mutation equiv synth-smoke clean
 
 all: lint unit isa directed hw
 
@@ -322,6 +326,64 @@ sva:
 	  PATH=$(FORMAL_BIN):$$PATH sby -f $$j.sby $$tasks > $$j.log 2>&1; done; true
 	@mkdir -p $(RESULTS)
 	$(PY) scripts/sva_summary.py $(SVA_DIR) $(RESULTS)/sva_report.txt
+
+# ----------------------------------------------------------------------------
+# pyuvm testbench (verif/uvm) on rv_top: AXI slave agent with random stalls,
+# RVFI monitor, Spike scoreboard per retired instruction, functional coverage
+# (cocotb-coverage). The programs: directed, hw, riscv-tests, UVM_SEEDS
+# random programs (scripts/gen_random.py) and the riscv-dv programs
+# (make riscvdv), dealt over the UVM_CONFIGS (BPRED:ICACHE:DCACHE) and the
+# UVM_STALLS (AXI stall percent). Tools: scripts/install_tools.sh (verif-venv,
+# Verilator 5.046 for cocotb, riscv-dv).
+VENV_PY     ?= $(HOME)/riscv-tools/verif-venv/bin/python
+UVM_SEEDS   ?= 300
+UVM_FIRST   ?= 1001
+UVM_CONFIGS ?= 1:2048:2048 0:2048:2048 1:64:64
+UVM_STALLS  ?= 0 30 60
+UVM_JOBS    ?= $(shell nproc)
+DV_SEEDS    ?= 10
+UVM_KNOWN := \
+  --known "rv32ui-p-ma_data=misaligned loads/stores trap by design (no hardware misaligned access)" \
+  --known "rv32mi-p-pmpaddr=no PMP (machine mode only)" \
+  --known "rv32mi-p-breakpoint=no Sdtrig CSRs (Spike keeps tselect)"
+
+check-venv:
+	@test -x $(VENV_PY) || { echo "verif-venv not found: run scripts/install_tools.sh"; exit 1; }
+
+# riscv-dv (pygen) programs for this core, validated on Spike
+riscvdv: check-venv check-spike
+	@mkdir -p $(RESULTS)
+	$(VENV_PY) scripts/riscvdv_gen.py --out $(BUILD)/riscvdv --iterations $(DV_SEEDS) > /dev/null
+	cp $(BUILD)/riscvdv/rejected.txt $(RESULTS)/riscvdv_rejected.txt
+
+uvm: check-venv check-spike $(DIRECTED_ELFS) $(HW_ELFS) $(ISA_ELFS)
+	@test -s $(BUILD)/riscvdv/programs.txt || $(MAKE) --no-print-directory riscvdv
+	@mkdir -p $(RESULTS)
+	$(VENV_PY) scripts/uvm_run.py --work $(BUILD)/uvm --jobs $(UVM_JOBS) \
+	  --elf $(DIRECTED_ELFS) $(HW_ELFS) $(ISA_ELFS) $$(cat $(BUILD)/riscvdv/programs.txt) \
+	  --random $(UVM_SEEDS) --first-seed $(UVM_FIRST) --no-spike hpm mmio sysregs $(UVM_KNOWN) \
+	  --stall $(UVM_STALLS) --config $(UVM_CONFIGS) \
+	  --report $(RESULTS)/uvm_report.txt --cov-report $(RESULTS)/coverage_report.txt \
+	  --cov-db $(BUILD)/uvm/coverage.yml
+
+# ----------------------------------------------------------------------------
+# Mutation campaign: MUTANTS single-operator mutants of the RTL (fixed seed),
+# each run through the self-checking tests and Spike lockstep
+MUTANTS ?= 100
+
+mutation: check-spike $(DIRECTED_ELFS) $(HW_ELFS) $(ISA_ELFS)
+	@mkdir -p $(RESULTS)
+	$(PY) scripts/mutation_campaign.py --build $(BUILD) --count $(MUTANTS) \
+	  --report $(RESULTS)/mutation_report.txt
+
+# ----------------------------------------------------------------------------
+# Equivalence miters against ultraembedded's riscv_core (verif/equiv;
+# scripts/fetch_deps.sh fetches it): bounded proofs that both cores store the
+# same value for every symbolic input of each template, with negative controls
+equiv:
+	@test -d third_party/ultraembedded_riscv/core || { echo "run scripts/fetch_deps.sh"; exit 1; }
+	@mkdir -p $(RESULTS)
+	$(PY) scripts/equiv_run.py --work $(BUILD)/equiv --report $(RESULTS)/equiv_report.txt
 
 # ----------------------------------------------------------------------------
 # Yosys does not parse package imports in module headers or package types in

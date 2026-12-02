@@ -16,18 +16,22 @@ Unless a row says otherwise, results are for the system configuration: core,
 | RTL: pipeline, M extension, CSRs, traps, RVFI | Done, Verilator lint clean with -Wall |
 | Branch predictor, I-cache, D-cache + write buffer, AXI4-Lite master, performance counters | Done (week 3) |
 | Unit tests (ALU, branch, decoder, MUL, DIV, register file) | 4 of 4 pass, 771,941 checks |
-| Directed tests (hazards, traps, counters, memory system) | 7 of 7 programs pass |
-| Core-specific tests (performance counters, uncached I/O) | 2 of 2 pass |
+| Directed tests (hazards, traps, counters, memory system, late results as addresses, mstatus) | 9 of 9 programs pass |
+| Core-specific tests (performance counters, uncached I/O, CSR and bus-error behaviour) | 3 of 3 pass |
 | riscv-tests rv32ui / rv32um / rv32mi | 63 of 66 pass; 3 cannot pass by design (see below) |
 | riscv-arch-test 3.10.0 through RISCOF (I, M, Zifencei, privilege) | 63 of 63 pass, signatures match Spike |
-| Lockstep with Spike (directed + riscv-tests) | 72 of 73 match per instruction; 1 known spec difference (tselect) |
+| Lockstep with Spike (directed + riscv-tests) | 74 of 75 match per instruction; 1 known spec difference (tselect) |
 | Random programs vs Spike, AXI slave stalling 40 % of the time | 1,000 of 1,000 match, 409,709 instructions, 0 mismatches |
+| UVM testbench (pyuvm on cocotb + Verilator; make uvm): directed, riscv-tests, 300 random and 44 riscv-dv programs over 3 configurations and 3 AXI stall rates | 419 of 422 programs pass, 182,242 instructions compared with Spike, 0 failures (the 3 others are the riscv-tests above) |
+| Functional coverage (cocotb-coverage, 758 bins) | 100 % of 756 bins; 2 bins waived as unreachable (docs/verification_plan.md) |
 | Other configurations: no caches, no predictor, 64-byte caches, AXI stalls of 30-80 % | riscv-tests, directed and core-specific tests all pass in each |
 | Negative controls (injected bugs) | 18 of 18 caught (10 pipeline, 8 predictor/cache/bus) |
 | Performance (tests/perf/loop_sum.S) | CPI 1.61 without the predictor, 1.21 with it (25 % fewer cycles); the caches add about 1 % |
 | Formal: riscv-formal on the core (make formal) | 57 of 57 checks pass (results/formal_report.txt): all 37 instructions, PC continuity, uniqueness, causality, illegal instruction, liveness, hang, both bus checks and cover at depth 20, and the register check at depth 15 (5 hours; at depth 20 it has not finished in 7 hours) |
 | Formal: memory system (make sva) | Proved for every reachable state: the AXI4-Lite master keeps the AXI rules and never reads while a store is in flight or buffered; the D-cache returns every load's program-order value; the I-cache keeps the FENCE.I contract (both caches at 4 lines and at 2 KB) |
 | Planted bugs against the proofs | 16 of 18 caught (results/formal_mutants.txt); the 2 survivors are outside the proofs on purpose (divider arithmetic, CSR values) and simulation catches them |
+| Equivalence with ultraembedded's riscv_core (make equiv) | 10 of 10 template miters pass: ALU, branches, loads/stores, jumps, MUL/DIV with corner operands, register file, forwarding, x0, for every value of their symbolic inputs; all 10 negative controls fail as they must |
+| Scripted mutation campaign (make mutation) | 89 of 100 random single-operator mutants killed; all 11 survivors analysed: 6 equivalent, 4 performance only (predictor), 1 not observable (results/mutation_report.txt) |
 | Generic synthesis (sv2v + Yosys, no cell library) | Core: 35,956 cells, about 6,900 flip-flops. With caches: 116,221 cells, about 46,000 flip-flops (cache arrays in flip-flops) |
 | Place and route, timing, power | Waiting for OpenROAD-flow-scripts |
 
@@ -44,8 +48,8 @@ the real measurement.
 
 From the repository root, in Linux or WSL:
 
-    bash scripts/fetch_deps.sh     # riscv-tests at a pinned commit
-    bash scripts/install_tools.sh  # Spike, RISCOF, riscv-arch-test into ~/riscv-tools
+    bash scripts/fetch_deps.sh     # riscv-tests and ultraembedded riscv, pinned commits
+    bash scripts/install_tools.sh  # Spike, RISCOF, formal and UVM tools into ~/riscv-tools
     make all                       # lint, unit, isa, directed, hw
     make negctl                    # inject 18 bugs, check that each is caught
     make lockstep                  # directed + riscv-tests compared with Spike
@@ -55,15 +59,22 @@ From the repository root, in Linux or WSL:
     make formal                    # riscv-formal on the core (57 checks, hours)
     make sva                       # memory-system proofs (minutes)
     python3 scripts/formal_mutants.py --work /tmp/fm --report results/formal_mutants.txt
+    make riscvdv DV_SEEDS=10       # riscv-dv programs, validated on Spike
+    make uvm                       # UVM testbench + functional coverage (about 4 min)
+    make mutation MUTANTS=100      # scripted mutation campaign (about an hour)
+    make equiv                     # equivalence miters against ultraembedded
 
-The tools go to ~/riscv-tools (about 157 MB, plus the apt package
-device-tree-compiler). bash ~/riscv-tools/uninstall.sh removes all of it.
+The tools go to ~/riscv-tools (about 300 MB, plus a few apt packages:
+device-tree-compiler, and what building Verilator needs). bash
+~/riscv-tools/uninstall.sh removes all of it; bash ~/riscv-tools/uninstall.sh
+week5 removes only the UVM tools (Verilator 5.046, the Python environment,
+riscv-dv) and the packages installed to build them.
 
 make formal FORMAL_CHECKS="insn_add_ch0 reg_ch0" runs only the named checks.
 The four divide checks take 30 to 60 minutes each, PC continuity and the
 fetch-bus check 13 to 22 minutes, the rest about 2 minutes or less: about an
-hour in all with FORMAL_JOBS=6, not counting the register and data-bus checks
-(5 hours or more each).
+hour in all with FORMAL_JOBS=6, not counting the register check (5 hours at
+depth 15) and the data-bus check (10 hours).
 
 Configuration, on any target:
 
@@ -93,16 +104,16 @@ with Spike.
 Installed and used: Verilator 5.032, riscv64-unknown-elf-gcc 14.2 (rv32im
 multilib), Python 3, sv2v 0.0.13, Yosys 0.52 (with ABC), Icarus Verilog 12
 (for gate-level simulation later), and in ~/riscv-tools: Spike (commit
-7df94dc), RISCOF 1.25.3, riscv-arch-test 3.10.0, SymbiYosys 0.52, yices 2.8.0
-and riscv-formal (commit c992aa6).
+7df94dc), RISCOF 1.25.3, riscv-arch-test 3.10.0, SymbiYosys 0.52, yices 2.8.0,
+riscv-formal (commit c992aa6), Verilator 5.046 for cocotb, cocotb 2.1, pyuvm
+5.0, cocotb-coverage 2.0 and riscv-dv (commit f557b89, pygen, with the
+patches listed in scripts/install_tools.sh).
 
 Still needed for the next steps:
 
 | Tool | For |
 | --- | --- |
-| riscv-dv | constrained-random instruction streams |
 | OpenROAD-flow-scripts | place and route, timing, power |
-| A commercial simulator (lab license) | UVM and coverage |
 
 ## Layout
 
@@ -117,5 +128,8 @@ Still needed for the next steps:
     scripts/         test runners, lockstep, negative controls, setup
     verif/riscof/    RISCOF plugins (this core and Spike)
     verif/formal/    riscv-formal wrapper and checks; sva/ memory-system proofs
+    verif/uvm/       pyuvm testbench (uvm_top.sv, rv_uvm/: agents, scoreboard, coverage)
+    verif/riscv-dv/  riscv-dv core setting and testlist for this core
+    verif/equiv/     equivalence miter templates (this core vs ultraembedded)
     docs/            spec, verification plan, bug log, timing log
     results/         reports from the last run

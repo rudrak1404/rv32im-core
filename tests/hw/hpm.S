@@ -62,6 +62,21 @@ RVTEST_CODE_BEGIN
   TEST_CASE(16, x2, 1, sub x2, x13, x12; sltiu x2, x2, 2)
   TEST_CASE(17, x2, 0, sub x2, x14, x13)
 
+  # A write to one counter leaves the others alone, low and high halves
+  # (killed the mutation-campaign mutant that wrote all four at once)
+  csrw mhpmcounter4, zero
+  csrw mhpmcounter6, zero
+  csrw mhpmcounter6h, zero
+  li x1, 0x5A5A5A5A
+  csrw mhpmcounter3, x1
+  csrw mhpmcounter5h, x1
+  csrr x10, mhpmcounter4
+  csrr x11, mhpmcounter6
+  csrr x12, mhpmcounter6h
+  TEST_CASE(18, x2, 1, sltiu x2, x10, 100)
+  TEST_CASE(19, x2, 1, sltiu x2, x11, 100)
+  TEST_CASE(20, x12, 0, nop)
+
   TEST_PASSFAIL
 
 RVTEST_CODE_END

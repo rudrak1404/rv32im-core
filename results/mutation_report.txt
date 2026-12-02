@@ -1,0 +1,137 @@
+id    site                               result    detail / mutated line
+m000 (unmutated copy)                   SURVIVED  
+m001 rv_decoder.sv:199 CST10            KILLED    1 tests fail, e.g. trap
+m002 rv_csr.sv:126 LCR||                KILLED    2 tests fail, e.g. trap, sysregs
+m003 rv_core.sv:377 CST10               KILLED    5 tests fail, e.g. trap, rv32mi-p-lw-misaligned, rv32mi-p-ma_addr
+m004 rv_core.sv:388 UOI!                KILLED    75 tests fail, e.g. branch, counters, fwd
+m005 rv_core.sv:618 LCR&&               KILLED    75 tests fail, e.g. branch, counters, fwd
+m006 rv_dcache.sv:176 LCR&&             KILLED    75 tests fail, e.g. branch, counters, fwd
+m007 rv_decoder.sv:188 UOI!             KILLED    rand_5014: MISMATCH at instruction 389
+m008 rv_axi_master.sv:76 CST01          SURVIVED  
+      was: w_pend   <= 1'b0;
+      now: w_pend   <= 1'b1;
+      why: equivalent: reset value of w_pend; W_IDLE sets it before W_SEND reads it
+m009 rv_div.sv:52 AOR+-                 KILLED    2 tests fail, e.g. rv32um-p-div, rv32um-p-rem
+m010 rv_axi_master.sv:93 LCR||          KILLED    17 tests fail, e.g. branch, fwd, late_addr
+m011 rv_core.sv:539 ROR!=               KILLED    75 tests fail, e.g. branch, counters, fwd
+m012 rv_core.sv:550 LCR||               KILLED    75 tests fail, e.g. branch, counters, fwd
+m013 rv_core.sv:406 UOI!                KILLED    75 tests fail, e.g. branch, counters, fwd
+m014 rv_core.sv:139 UOI!                KILLED    75 tests fail, e.g. branch, counters, fwd
+m015 rv_dcache.sv:107 LCR&&             KILLED    64 tests fail, e.g. counters, fwd, late_addr
+m016 rv_core.sv:431 UOI!                KILLED    8 tests fail, e.g. branch, late_addr, muldiv
+m017 rv_core.sv:406 LCR&&               KILLED    75 tests fail, e.g. branch, counters, fwd
+m018 rv_dcache.sv:173 AOR+-             KILLED    3 tests fail, e.g. memsys, mmio, rv32ui-p-fence_i
+m019 rv_icache.sv:81 AOR+-              KILLED    75 tests fail, e.g. branch, counters, fwd
+m020 rv_dcache.sv:106 LCR&&             KILLED    75 tests fail, e.g. branch, counters, fwd
+m021 rv_dcache.sv:105 LCR&&             KILLED    75 tests fail, e.g. branch, counters, fwd
+m022 rv_core.sv:339 LCR||               KILLED    75 tests fail, e.g. branch, counters, fwd
+m023 rv_dcache.sv:103 ROR==             KILLED    75 tests fail, e.g. branch, counters, fwd
+m024 rv_dcache.sv:105 UOI!              KILLED    23 tests fail, e.g. fwd, late_addr, load_use
+m025 rv_core.sv:476 CST01               SURVIVED  
+      was: m_mispredict <= 1'b0;
+      now: m_mispredict <= 1'b1;
+      why: equivalent: reset value of m_mispredict, read only with m_valid
+m026 rv_core.sv:213 LCR||               KILLED    75 tests fail, e.g. branch, counters, fwd
+m027 rv_div.sv:61 UOI!                  KILLED    8 tests fail, e.g. branch, late_addr, muldiv
+m028 rv_decoder.sv:31 CST01             KILLED    11 tests fail, e.g. branch, fwd, hpm
+m029 rv_core.sv:548 LCR&&               KILLED    75 tests fail, e.g. branch, counters, fwd
+m030 rv_decoder.sv:157 CST10            KILLED    tb_decoder: no UNIT PASS
+m031 rv_decoder.sv:194 LCR||            KILLED    6 tests fail, e.g. counters, mstatus, trap
+m032 rv_csr.sv:82 LCR&&                 KILLED    8 tests fail, e.g. counters, trap, hpm
+m033 rv_dcache.sv:129 UOI!              KILLED    75 tests fail, e.g. branch, counters, fwd
+m034 rv_decoder.sv:183 ROR==            KILLED    75 tests fail, e.g. branch, counters, fwd
+m035 rv_core.sv:249 CST01               SURVIVED  
+      was: e_exc_in   <= 1'b0;
+      now: e_exc_in   <= 1'b1;
+      why: equivalent: reset value of e_exc_in, read only with e_valid
+m036 rv_decoder.sv:65 CST10             KILLED    75 tests fail, e.g. branch, counters, fwd
+m037 rv_dcache.sv:116 ROR==             KILLED    6 tests fail, e.g. late_addr, load_use, memsys
+m038 rv_core.sv:650 LCR||               KILLED    28 tests fail, e.g. counters, late_addr, load_use
+m039 rv_axi_master.sv:101 LCR&&         KILLED    rand_5001: hangs or fails
+m040 rv_core.sv:649 LCR&&               KILLED    75 tests fail, e.g. branch, counters, fwd
+m041 rv_csr.sv:125 ROR==                KILLED    75 tests fail, e.g. branch, counters, fwd
+m042 rv_mul.sv:54 UOI!                  KILLED    6 tests fail, e.g. late_addr, muldiv, rv32um-p-mul
+m043 rv_bpred.sv:85 AOR-+               SURVIVED  
+      was: return (c == 2'b00) ? c : c - 2'b01;
+      now: return (c == 2'b00) ? c : c + 2'b01;
+      why: performance only: BHT counter update; EX checks every prediction
+m044 rv_div.sv:80 LCR&&                 KILLED    6 tests fail, e.g. branch, late_addr, muldiv
+m045 rv_csr.sv:157 AOR+-                KILLED    2 tests fail, e.g. counters, rv32mi-p-instret_overflow
+m046 rv_csr.sv:171 CST01                SURVIVED  
+      was: mstatus_mie  <= 1'b0;
+      now: mstatus_mie  <= 1'b1;
+      why: not observable: reset value of MIE; every program enters through MRET, which loads MIE from MPIE (0), and the core takes no interrupts
+m047 rv_dcache.sv:111 LCR||             KILLED    22 tests fail, e.g. fwd, late_addr, load_use
+m048 rv_bpred.sv:69 LCR&&               SURVIVED  
+      was: assign pred_taken  = l_hit && (!btb_is_br[l_bi] || bht[l_hi][1]);
+      now: assign pred_taken  = l_hit || (!btb_is_br[l_bi] || bht[l_hi][1]);
+      why: performance only: prediction without a BTB hit; EX checks every prediction
+m049 rv_dcache.sv:84 LCR&&              KILLED    1 tests fail, e.g. memsys
+m050 rv_axi_master.sv:137 UOI!          KILLED    75 tests fail, e.g. branch, counters, fwd
+m051 rv_core.sv:574 UOI!                KILLED    1 tests fail, e.g. hpm
+m052 rv_decoder.sv:142 ROR==            KILLED    23 tests fail, e.g. counters, fwd, load_use
+m053 rv_icache.sv:73 UOI!               KILLED    75 tests fail, e.g. branch, counters, fwd
+m054 rv_csr.sv:150 LCR&&                KILLED    1 tests fail, e.g. hpm
+m055 rv_decoder.sv:175 ROR==            KILLED    75 tests fail, e.g. branch, counters, fwd
+m056 rv_core.sv:418 UOI!                KILLED    6 tests fail, e.g. late_addr, muldiv, rv32um-p-mul
+m057 rv_core.sv:395 LCR||               KILLED    1 tests fail, e.g. hpm
+m058 rv_csr.sv:83 LCR&&                 KILLED    3 tests fail, e.g. trap, hpm, sysregs
+m059 rv_axi_master.sv:84 CST10          KILLED    75 tests fail, e.g. branch, counters, fwd
+m060 rv_core.sv:292 ROR==               KILLED    75 tests fail, e.g. branch, counters, fwd
+m061 rv_decoder.sv:218 CST01            KILLED    tb_decoder: no UNIT PASS
+m062 rv_core.sv:603 CST01               SURVIVED  
+      was: w_trap      <= 1'b0;
+      now: w_trap      <= 1'b1;
+      why: equivalent: reset value of w_trap, read only with w_valid
+m063 rv_icache.sv:58 LCR&&              KILLED    75 tests fail, e.g. branch, counters, fwd
+m064 rv_icache.sv:60 LCR&&              KILLED    75 tests fail, e.g. branch, counters, fwd
+m065 rv_core.sv:432 UOI!                KILLED    8 tests fail, e.g. branch, late_addr, muldiv
+m066 rv_csr.sv:118 UOI!                 KILLED    1 tests fail, e.g. hpm
+m067 rv_decoder.sv:89 CST10             KILLED    tb_decoder: no UNIT PASS
+m068 rv_icache.sv:59 LCR||              KILLED    75 tests fail, e.g. branch, counters, fwd
+m069 rv_csr.sv:204 BOR&|                KILLED    rand_5001: MISMATCH at instruction 83
+m070 rv_csr.sv:194 CST01                KILLED    1 tests fail, e.g. mstatus
+m071 rv_core.sv:299 LCR&&               KILLED    75 tests fail, e.g. branch, counters, fwd
+m072 rv_core.sv:146 UOI!                KILLED    75 tests fail, e.g. branch, counters, fwd
+m073 rv_decoder.sv:177 CST10            KILLED    75 tests fail, e.g. branch, counters, fwd
+m074 rv_bpred.sv:85 ROR==               SURVIVED  
+      was: return (c == 2'b00) ? c : c - 2'b01;
+      now: return (c != 2'b00) ? c : c - 2'b01;
+      why: performance only: BHT counter update; EX checks every prediction
+m075 rv_core.sv:475 UOI!                KILLED    75 tests fail, e.g. branch, counters, fwd
+m076 rv_core.sv:406 UOI!                KILLED    75 tests fail, e.g. branch, counters, fwd
+m077 rv_core.sv:373 CST10               KILLED    2 tests fail, e.g. trap, rv32mi-p-ma_fetch
+m078 rv_decoder.sv:195 LCR||            SURVIVED  
+      was: ctrl.csr_rd  = (funct3[1:0] != 2'b01) || (rd != 5'd0);
+      now: ctrl.csr_rd  = (funct3[1:0] != 2'b01) && (rd != 5'd0);
+      why: equivalent: ctrl.csr_rd is never read (dead field)
+m079 rv_core.sv:148 CST01               KILLED    75 tests fail, e.g. branch, counters, fwd
+m080 rv_core.sv:388 LCR&&               KILLED    75 tests fail, e.g. branch, counters, fwd
+m081 rv_axi_master.sv:101 ROR==         KILLED    75 tests fail, e.g. branch, counters, fwd
+m082 rv_axi_master.sv:122 LCR&&         KILLED    75 tests fail, e.g. branch, counters, fwd
+m083 rv_dcache.sv:181 UOI!              KILLED    23 tests fail, e.g. fwd, late_addr, load_use
+m084 rv_dcache.sv:176 CST10             KILLED    17 tests fail, e.g. branch, fwd, late_addr
+m085 rv_core.sv:394 LCR&&               SURVIVED  
+      was: assign e_fire  = e_valid && !e_exc && !hold_e && !redirect_m;
+      now: assign e_fire  = e_valid || !e_exc && !hold_e && !redirect_m;
+      why: performance only: e_fire only drives the predictor update
+m086 rv_div.sv:82 LCR||                 KILLED    3 tests fail, e.g. muldiv, rv32um-p-rem, rv32um-p-remu
+m087 rv_axi_master.sv:113 UOI!          KILLED    75 tests fail, e.g. branch, counters, fwd
+m088 rv_core.sv:431 LCR&&               KILLED    8 tests fail, e.g. branch, late_addr, muldiv
+m089 rv_core.sv:315 ROR==               KILLED    75 tests fail, e.g. branch, counters, fwd
+m090 rv_dcache.sv:175 AOR+-             KILLED    2 tests fail, e.g. memsys, mmio
+m091 rv_core.sv:389 UOI!                KILLED    75 tests fail, e.g. branch, counters, fwd
+m092 rv_axi_master.sv:136 ROR==         SURVIVED  
+      was: assign m_rready  = (rs == R_DATA);
+      now: assign m_rready  = (rs != R_DATA);
+      why: equivalent: read data taken on RVALID and RREADY raised a cycle later; the slave holds RVALID and RDATA until RREADY (AXI rule), so only the timing changes
+m093 rv_core.sv:432 LCR&&               KILLED    75 tests fail, e.g. branch, counters, fwd
+m094 rv_axi_master.sv:134 ROR==         KILLED    75 tests fail, e.g. branch, counters, fwd
+m095 rv_decoder.sv:210 CST01            KILLED    tb_decoder: no UNIT PASS
+m096 rv_decoder.sv:108 ROR==            KILLED    75 tests fail, e.g. branch, counters, fwd
+m097 rv_dcache.sv:144 CST01             KILLED    14 tests fail, e.g. branch, fwd, late_addr
+m098 rv_core.sv:391 LCR&&               KILLED    2 tests fail, e.g. branch, rv32ui-p-fence_i
+m099 rv_core.sv:647 ROR==               KILLED    15 tests fail, e.g. counters, late_addr, load_use
+m100 rv_axi_master.sv:137 ROR==         KILLED    75 tests fail, e.g. branch, counters, fwd
+
+89 of 100 valid mutants killed (89.0 %): 82 by the self-checking tests, 4 by a unit testbench, 3 only by lockstep with Spike; 11 survived (6 equivalent, 4 performance only, 1 not observable, 0 not analysed); 0 invalid (did not build); 485 sites in all, seed 2026; unmutated copy: passes
