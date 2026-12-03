@@ -2,20 +2,21 @@
 
 Nine layers, each catching bugs the one before it misses. Layer 8 tests the
 testbench itself; layer 9 checks the layout's netlist. Status as of 2026-12-03
-(week 6), for the system configuration (core + caches + AXI4-Lite, predictor
-on) unless stated.
+(week 7: the RTL with the multiplier's operand isolation, docs/low_power.md),
+for the system configuration (core + caches + AXI4-Lite, predictor on)
+unless stated.
 
 | # | Layer | Command | Status |
 | --- | --- | --- | --- |
 | 1 | Unit tests per block | make unit | Done: ALU, branch, decoder, MUL, DIV, register file |
 | 2 | Directed tests | make directed, make hw | Done: 9 programs (also in lockstep) + 3 core-specific programs |
 | 3 | ISA compliance | make isa, make compliance | Done: riscv-tests 63 of 63 (3 skips by design); riscv-arch-test 3.10.0 63 of 63 |
-| 4 | Lockstep with Spike | make lockstep | Done: 74 of 75 programs match per instruction (21,904 instructions), 1 known spec difference; 72 of 73 (before late_addr.S and mstatus.S) also with caches off and with 50 % AXI stalls |
+| 4 | Lockstep with Spike | make lockstep | Done: 74 of 75 programs match per instruction (22,104 instructions), 1 known spec difference; 72 of 73 (before late_addr.S and mstatus.S) also with caches off and with 50 % AXI stalls |
 | 5 | Constrained-random programs | make random, make riscvdv | Done: 1,000 of 1,000 programs match Spike (409,709 instructions) with the AXI slave stalling 40 % of the time; also 1,000 of 1,000 on the core before the caches. riscv-dv (pygen): 44 of 60 generated programs valid, all pass in make uvm |
-| 6 | UVM and coverage | make uvm | Done on free tools (pyuvm, cocotb, Verilator): 419 of 422 programs pass, 182,242 instructions compared with Spike, 0 failures (3 known by design); functional coverage 100 % of 756 bins, 2 waived |
+| 6 | UVM and coverage | make uvm | Done on free tools (pyuvm, cocotb, Verilator): 419 of 422 programs pass, 182,442 instructions compared with Spike, 0 failures (3 known by design); functional coverage 100 % of 756 bins, 2 waived |
 | 7 | Formal | make formal, make sva, make equiv | riscv-formal: 57 of 57 checks pass, 56 at depth 20 and reg at depth 15. Memory system: AXI master, D-cache and I-cache proved for every reachable state. Equivalence with ultraembedded's riscv_core: 10 of 10 template miters pass, 10 of 10 negative controls fail |
-| 8 | Mutation testing | make negctl, scripts/formal_mutants.py, make mutation | 18 of 18 hand-made mutants killed by simulation; 16 of 18 by the proofs (the 2 survivors are outside the proofs on purpose). Scripted campaign: 89 of 100 random single-operator mutants killed; the 11 survivors are all analysed (6 equivalent, 4 performance only, 1 not observable) |
-| 9 | Gate-level simulation | make gl, make gl-compliance | Done on the routed sky130hd netlist (512-byte caches): riscv-tests, directed and hw tests 75 of 75 (3 skips by design); riscv-arch-test 63 of 63, signatures match Spike. LVS ties this netlist to the GDS (docs/physical_design.md) |
+| 8 | Mutation testing | make negctl, scripts/formal_mutants.py, make mutation | 18 of 18 hand-made mutants killed by simulation; 16 of 18 by the proofs (the 2 survivors are outside the proofs on purpose). Scripted campaign on the week-7 RTL: 93 of 100 random single-operator mutants killed; the 7 survivors are all analysed (3 equivalent, 4 performance only). On the week-5 RTL: 89 of 100 |
+| 9 | Gate-level simulation | make gl, make gl-compliance | Done on the routed sky130hd netlist (512-byte caches): riscv-tests, directed and hw tests 75 of 75 (3 skips by design); riscv-arch-test 63 of 63, signatures match Spike. LVS ties this netlist to the GDS (docs/physical_design.md). The clock-gated low-power netlists (cg, lp3): 75 of 75 and CoreMark with the same cycle count |
 
 ## Layer 1: unit tests
 
@@ -40,7 +41,7 @@ Each case fails the test with its own number.
 | load_use.S | load-use into ALU, store data, branch, JALR target, next load address; sign/zero extension; load to x0; CSR read used directly |
 | muldiv.S | dependent and independent MULs back to back; MUL after a load; DIV forwarded from MEM; DIV after a load; dependent DIVs; DIV/MUL/REM chain; x/0 and overflow |
 | branch.S | branch in a branch shadow; squashed ALU, store, CSR write, DIV and misaligned load; loops; back-to-back taken branches; call/return; FENCE.I |
-| memsys.S | lines that share a cache index (2 KB and 4 KB apart); a store miss next to a cached line; two bursts of 16 back-to-back stores to uncached lines, read back by refill |
+| memsys.S | lines that share a cache index (2 KB and 4 KB apart); a store miss next to a cached line; two bursts of 16 back-to-back stores to uncached lines, read back by refill; 16 back-to-back stores to cached lines, so stores hit with the write buffer full |
 | counters.S | minstret counts retired instructions, not stall cycles (load-use case); mcycle advances; mcountinhibit CY and IR stop each counter; only legal bits stick; a CSR write to minstret |
 | trap.S | trap inside a load-use stall; younger instruction squashed; older store completes; DIV then illegal; misaligned jump target (mtval); misaligned store (no write); missing and read-only CSRs; mepc/mtval values |
 | late_addr.S | late results (load, MUL, DIV, CSR read) used directly or one instruction later as a load address, a store address and a JALR target; MUL family on INT_MIN x -1; WFI |
@@ -76,7 +77,7 @@ scripts/lockstep.py runs a program on the core (+trace) and on Spike
 destination register value, memory address and data, and traps. Reads of
 implementation-defined CSRs and of the counters are masked (spec.md, section
 8). The core's trace ends with the store to tohost. make lockstep runs the
-directed tests and riscv-tests: 74 of 75 match (21,904 instructions) in the
+directed tests and riscv-tests: 74 of 75 match (22,104 instructions) in the
 system configuration; before late_addr.S and mstatus.S were added, 72 of 73
 also matched without caches and with the AXI slave stalling half the time
 (make uvm also compares both new tests with Spike, each in one of its
@@ -151,7 +152,7 @@ three AXI stall rates (0, 30 and 60 %): the directed, hw and riscv-tests
 programs, 300 random programs (seeds 1001-1300, not those of make random)
 and the valid riscv-dv programs.
 
-Result (results/uvm_report.txt): 419 of 422 programs pass, 182,242
+Result (results/uvm_report.txt): 419 of 422 programs pass, 182,442
 instructions compared with Spike, 0 failures; the 3 others are the riscv-tests
 that cannot pass by design (Layer 3), reported as KNOWN.
 
@@ -454,6 +455,21 @@ run left 17 survivors; analysing them found four real gaps, each closed:
 - a write to one performance counter writing all four: hpm.S read back only
   the written counter. It now checks that the others keep their values.
 
+Week 7 changed rv_mul and rv_core, so the campaign ran again on the new RTL.
+The sites moved (489 now), so the same seed drew a different 100. Result
+(results/mutation_report.txt): 93 of 100 killed, 87 by the self-checking
+tests, 4 by a unit testbench, 2 only by lockstep. The 7 survivors: 3
+equivalent (the reset value of m_exc_in, read only with m_valid; the I-cache
+fill buffer also written in cycles without an acknowledge, where the last
+write to each word is still the acknowledged one; the dead field
+ctrl.csr_rd) and 4 performance only (the BHT counter update twice, a BTB
+lookup that ignores its valid bit or tag, a divider acknowledged during a
+freeze, which restarts the same divide). Its first run found one more real
+gap: two D-cache mutants dropped a store that hit a cached line while the
+write buffer was full, and no test stored to cached lines fast enough to
+see it. memsys.S case 10 (16 back-to-back stores to cached lines) now kills
+both.
+
 ## Layer 9: gate-level simulation (make gl, make gl-compliance)
 
 The routed netlist from place and route (6_final.v, the one LVS matches
@@ -466,8 +482,11 @@ insertion and the repair steps kept the function.
 - The netlist has no RVFI port, so the testbench takes the end of a test from
   the tohost write on the AXI bus and console output from bus writes. The
   RVFI-based checks (shadow register file, lockstep) do not run.
-- make gl refuses a netlist with clock-gating cells (the one cell family
-  without a Liberty function); this one has none.
+- The clock-gating cells (dlclkp, sdlclkp) are the one cell family without
+  a Liberty function; tb/gl_icg_sky130hd.v models them (the enable through
+  a latch that is open while the clock is low, ANDed with the clock), so the
+  clock-gated low-power netlists run too: cg and lp3 pass the same 75 tests
+  and CoreMark with the same timed cycle count.
 - The synthesis netlist passed the same 75 before place and route.
 - make gl-coremark runs CoreMark (10 iterations, about 5.5 million cycles)
   on the netlist. CoreMark checks its own list, matrix and state CRCs

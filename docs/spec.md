@@ -72,7 +72,10 @@ writes no register and is not counted in minstret.
 
 - Multiply: two-stage pipeline (33x17 partial products in EX, sum in MEM). A
   new multiply can start every cycle. Result latency: available to the
-  instruction two behind it without a stall.
+  instruction two behind it without a stall. Operand isolation (week 7): the
+  multiplier's inputs are held at zero unless a multiply is in EX, and its
+  pipeline register loads only for a multiply, so other instructions'
+  operands do not switch its partial-product arrays.
 - Divide: radix-2 restoring, fixed latency. After `start`, `busy` is high for
   exactly 32 cycles, then `done` until the pipeline takes the result.
 - x / 0 gives quotient all ones and remainder x; -2^31 / -1 gives quotient
@@ -207,8 +210,14 @@ Spike (commit 7df94dc) is configured to match this spec:
 | mip.MTIP | The CLINT timer can set it | mip reads 0 | The random generator does not read mip |
 | mhpmcounter3-31, mhpmevent3-31 | Read 0 | Count mispredictions and cache misses (section 5) | Lockstep masks their reads; tests/hw/hpm.S checks them |
 
-## 9. Not yet built (see the plan)
+## 9. Low power and what is not built
 
-Low-power changes (clock gating, operand isolation, fetch gating). Possible
-later: a return address stack, a gshare predictor, critical-word-first
-refills.
+Week 7's low-power changes are in docs/low_power.md: operand isolation in
+the multiplier (section 4) is in the RTL; clock gating is inferred in
+synthesis for the layout only (the RTL keeps enable flip-flops, so every
+simulation and proof sees the same design). Fetch needed no change: the
+I-cache registers the fetch address and the core holds it during a stall.
+
+Possible later: a return address stack, a gshare predictor,
+critical-word-first refills, interrupts (the SoC's copy of the core in the
+soc branch adds machine timer and external interrupts).

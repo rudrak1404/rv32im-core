@@ -54,6 +54,16 @@ the forwarding compare and operand mux into the first stage of the multiplier
 
 ![sky130hd layout](images/layout_sky130hd.webp)
 
+Routing congestion after global routing (red: demand close to the routing
+capacity); detailed routing finishes with 0 violations:
+
+![sky130hd routing congestion](images/congestion_sky130hd.webp)
+
+The clock tree, by insertion delay (one balanced tree for all 16,877
+flip-flops, 0.21 ns of skew); docs/low_power.md shows the gated one:
+
+![sky130hd clock tree](images/clock_tree_sky130hd.webp)
+
 ### Timing closure
 
 | Run | Change | Setup WNS | Hold WNS | Slew / cap violations |
@@ -117,8 +127,9 @@ more cell area (13,453 to 13,530 um^2).
 tb/tb_top.sv with -DGATE_LEVEL runs the routed netlist (6_final.v) in
 Verilator, with every standard cell as a functional model that Yosys writes
 from the sky130hd Liberty file (zero delay: timing is the STA's job). The
-only cells without a model are the clock-gating cells, which the netlist does
-not use (make gl checks). Without RVFI, the testbench ends a test on its
+only cells without a model are the clock-gating cells, which this netlist
+does not use; the low-power netlists do, and tb/gl_icg_sky130hd.v models them
+(docs/low_power.md). Without RVFI, the testbench ends a test on its
 tohost write over AXI and takes console output from the bus.
 
 | Suite | Result |
@@ -152,7 +163,8 @@ At 100 MHz that is 1.52 nJ per cycle and 828 uJ per CoreMark iteration
 flip-flops' internal power is almost all from their clock pins (16,877
 flip-flops, most of them in the cache arrays and the branch predictor, which
 are written rarely but clocked every cycle), plus the clock tree. That is
-what week 7's clock gating goes after.
+what week 7's clock gating goes after: the low-power layout runs CoreMark
+at 64.65 mW (docs/low_power.md).
 
 Notes:
 - Verilator leaves signals whose names start with an underscore out of its

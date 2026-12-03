@@ -1,5 +1,11 @@
 # Low power (week 7)
 
+Result: the low-power layout (lp3) runs CoreMark at 64.65 mW against the
+baseline's 151.84 mW, 57 % less power and energy, at the same 10 ns and
+the same cycle count. It meets setup and hold with 0 slew, capacitance and
+fanout violations, 0 routing DRC errors, and 0 violations in KLayout's DRC
+on its GDS (16 minutes).
+
 The baseline layout (sky130hd, 512-byte caches, 10 ns) uses 151.8 mW
 running CoreMark, and about 94 % of that is the clock: the flip-flops'
 clock pins (75.9 mW) and the clock tree (66.2 mW), against 9.7 mW of logic
@@ -47,6 +53,8 @@ typical corner with parasitics; make gl-power), at 10 ns:
 | Baseline (week 6) | 151.84 | 828.4 | 75.94 | 66.18 | 9.72 | 852,922 | +0.258 ns | 0 |
 | Everything gated (cg) | 111.00 | 605.6 | 6.57 | 95.30 | 9.13 | 880,660 | -0.247 ns (95 endpoints) | 11,475 |
 | Gating outside the core + operand isolation (lp) | 132.79 | 724.5 | 28.83 | 94.66 | 9.30 | 891,056 | -0.037 ns (1 endpoint) | 7,415 |
+| As lp, clock tree without sink clustering (lp3) | 64.65 | 352.7 | 28.78 | 26.64 | 9.22 | 759,293 | +0.154 ns (all checks met) | 113 |
+| Control: baseline, clock tree without sink clustering, no gating (base_nc) | 176.11 | 960.8 | 76.03 | 90.33 | 9.75 | 881,251 | +0.290 ns (all checks met) | 0 |
 
 Reading the cg row: gating removes nearly all of the flip-flops' clock-pin
 power (75.9 to 6.6 mW), but the clock network grows from 66.2 to 95.3 mW:
@@ -64,6 +72,47 @@ its gate, and every copy is clocked every cycle. So most of what gating
 saves at the flip-flops reappears in the gates. The next run (lp3) builds
 the clock tree without sink clustering, to keep one gate per group.
 
+The lp3 row is the result. Without sink clustering (CTS_ARGS =
+-repair_clock_nets in pnr/sky130hd/config_lowpower.mk) each of the 113
+clock gates stays one cell, with a buffer tree behind it that toggles only
+while the gate is open. The clock network falls from 66.2 mW (baseline) to
+26.6 mW and the flip-flops from 75.9 to 28.8 mW (what is left there is
+mostly the core's own flip-flops, which are not gated); logic stays at
+about 9.2 mW. CoreMark runs at 64.65 mW, 352.7 uJ per iteration: 57 % less
+than the baseline, with the same 5,458,226 timed cycles at 10 ns.
+
+The layout is also smaller. Synthesis turned 10,120 of the 13,640 enable
+flip-flops (sky130_fd_sc_hd__edfxtp, 30 um^2 each) into plain ones (dfxtp,
+20 um^2) behind the gates: cell area 852,922 to 759,293 um^2 after place
+and route, and the die 1.86 to 1.61 mm^2 at the same utilization. The cost
+is clock skew, 0.99 ns instead of 0.21 ns, because the tree is no longer
+built around balanced clusters; hold is still met by 0.451 ns and setup by
+0.154 ns, with 0 slew, capacitance and fanout violations and 0 routing DRC
+errors (results/pnr_sky130hd_lp3.txt, docs/timing_log.md run 10).
+
+Is the saving the gating's, or the clock tree's? The control layout
+(base_nc) answers it: the week-6 RTL and configuration, with the clock tree
+built without sink clustering and nothing gated (CTS_ARGS = -repair_clock_nets
+only; the same 45,675 cells after synthesis). It uses 176.11 mW running
+CoreMark, 16 % more than the baseline: without clustering, a tree that
+reaches every flip-flop needs more buffering (cell area 852,922 to 881,251
+um^2) and its clock network costs 90.3 mW instead of 66.2 mW. So building
+the tree without clustering does not save power by itself; it pays off only
+with the gates, which then stop whole subtrees while their flip-flops hold.
+lp3's saving is the gating's (results/power_base_nc.txt,
+results/pnr_sky130hd_base_nc.txt).
+
+Operand isolation's share is small and cannot be separated in these
+numbers: logic power moves between 9.1 and 9.8 mW across the layouts, and cg
+(without isolation) has the lowest.
+
+The two clock trees by insertion delay: the baseline's, one balanced tree
+to every flip-flop, and lp3's, where each clock gate drives its own subtree
+and the subtrees end at different delays (the 0.99 ns skew):
+
+![baseline clock tree](images/clock_tree_sky130hd.webp)
+![lp3 clock tree](images/clock_tree_lp3.webp)
+
 Measuring the lp layout also needed a fix to the power flow: with rv_core
 kept as a module, the netlist has a level of hierarchy, and the gate-level
 simulation writes its nets as u_top.u_core/net6244. OpenSTA rejects a '/'
@@ -73,9 +122,16 @@ the SAIF (nested INSTANCE blocks); on the baseline, which has none, the
 result is unchanged (151.842 mW, 2 pins unannotated), and on lp every pin
 but 2 is annotated.
 
-The gated netlist computes the same as the baseline: make gl (75 of 75, 3
-skipped by design) and make gl-coremark (the same 5,458,226 timed cycles)
-pass on it, with tb/gl_icg_sky130hd.v modelling the gates.
+The gated netlists compute the same as the baseline: make gl (75 of 75,
+3 skipped by design) and make gl-coremark (the same 5,458,226 timed
+cycles) pass on cg and on lp3, with tb/gl_icg_sky130hd.v modelling the
+gates.
+
+To rebuild and measure the low-power layout:
+
+    make pnr PNR_CONFIG=config_lowpower.mk PNR_VARIANT=lp3
+    make gl gl-coremark PNR_VARIANT=lp3
+    make gl-power PNR_VARIANT=lp3 POWER_TAG=lp3
 
 ## Verification of the changed design
 

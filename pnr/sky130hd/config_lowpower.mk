@@ -2,7 +2,10 @@
 # docs/low_power.md): the base configuration plus clock gating inferred in
 # synthesis.
 #
-#   make pnr PNR_CONFIG=config_lowpower.mk PNR_VARIANT=lp
+#   make pnr PNR_CONFIG=config_lowpower.mk PNR_VARIANT=lp3
+#
+# (lp, lp2 and lp3 were the steps toward this file; docs/timing_log.md runs
+# 8 to 10.)
 #
 # Every group of at least 4 flip-flops sharing a clock and an enable gets a
 # latch-based clock gate (sky130_fd_sc_hd__dlclkp) in place of its enable,
