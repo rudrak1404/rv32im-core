@@ -4,7 +4,7 @@ fwd                                PASS     cfg=1:64:64      stall=60  cycles=19
 hpm                                PASS     cfg=1:2048:2048  stall=0   cycles=1262     retired=217     vs_spike=-       
 late_addr                          PASS     cfg=1:2048:2048  stall=0   cycles=2009     retired=298     vs_spike=295     
 load_use                           PASS     cfg=0:2048:2048  stall=30  cycles=1321     retired=173     vs_spike=169     
-memsys                             PASS     cfg=1:64:64      stall=60  cycles=3045     retired=367     vs_spike=367     
+memsys                             PASS     cfg=1:64:64      stall=60  cycles=4530     retired=567     vs_spike=567     
 mmio                               PASS     cfg=0:2048:2048  stall=30  cycles=1253     retired=153     vs_spike=-       
 mstatus                            PASS     cfg=1:2048:2048  stall=0   cycles=871      retired=150     vs_spike=147     
 muldiv                             PASS     cfg=0:2048:2048  stall=30  cycles=1791     retired=207     vs_spike=204     
@@ -323,10 +323,10 @@ riscv_jump_stress_test_10          PASS     cfg=1:2048:2048  stall=0   cycles=25
 riscv_jump_stress_test_2           PASS     cfg=0:2048:2048  stall=30  cycles=11569    retired=1260    vs_spike=1258    
 riscv_jump_stress_test_3           PASS     cfg=1:64:64      stall=60  cycles=15696    retired=960     vs_spike=953     
 riscv_jump_stress_test_4           PASS     cfg=1:2048:2048  stall=0   cycles=10832    retired=1276    vs_spike=1275    
-riscv_jump_stress_test_5           PASS     cfg=0:2048:2048  stall=30  cycles=14319    retired=1527    vs_spike=1526    
+riscv_jump_stress_test_5           PASS     cfg=0:2048:2048  stall=30  cycles=14318    retired=1527    vs_spike=1526    
 riscv_jump_stress_test_6           PASS     cfg=1:64:64      stall=60  cycles=22148    retired=1208    vs_spike=1205    
 riscv_jump_stress_test_7           PASS     cfg=1:2048:2048  stall=0   cycles=9821     retired=1221    vs_spike=1220    
-riscv_jump_stress_test_8           PASS     cfg=0:2048:2048  stall=30  cycles=13429    retired=1412    vs_spike=1410    
+riscv_jump_stress_test_8           PASS     cfg=0:2048:2048  stall=30  cycles=13428    retired=1412    vs_spike=1410    
 riscv_jump_stress_test_9           PASS     cfg=1:64:64      stall=60  cycles=17907    retired=975     vs_spike=964     
 riscv_mmu_stress_test_2            PASS     cfg=1:64:64      stall=60  cycles=2634     retired=211     vs_spike=203     
 riscv_mmu_stress_test_4            PASS     cfg=1:2048:2048  stall=0   cycles=1264     retired=205     vs_spike=204     
@@ -345,12 +345,12 @@ riscv_non_compressed_instr_test_8  PASS     cfg=1:64:64      stall=60  cycles=11
 riscv_non_compressed_instr_test_9  PASS     cfg=1:2048:2048  stall=0   cycles=5407     retired=615     vs_spike=614     
 riscv_rand_instr_test_1            PASS     cfg=0:2048:2048  stall=30  cycles=1558     retired=206     vs_spike=205     
 riscv_rand_instr_test_10           PASS     cfg=1:64:64      stall=60  cycles=2994     retired=228     vs_spike=223     
-riscv_rand_instr_test_2            PASS     cfg=1:64:64      stall=60  cycles=3733     retired=254     vs_spike=251     
+riscv_rand_instr_test_2            PASS     cfg=1:64:64      stall=60  cycles=3732     retired=254     vs_spike=251     
 riscv_rand_instr_test_4            PASS     cfg=1:2048:2048  stall=0   cycles=1522     retired=237     vs_spike=236     
 riscv_rand_instr_test_8            PASS     cfg=0:2048:2048  stall=30  cycles=1851     retired=239     vs_spike=235     
 riscv_rand_jump_test_10            PASS     cfg=0:2048:2048  stall=30  cycles=2526     retired=268     vs_spike=264     
 riscv_rand_jump_test_2             PASS     cfg=0:2048:2048  stall=30  cycles=1508     retired=206     vs_spike=203     
-riscv_rand_jump_test_4             PASS     cfg=1:64:64      stall=60  cycles=2687     retired=210     vs_spike=206     
+riscv_rand_jump_test_4             PASS     cfg=1:64:64      stall=60  cycles=2686     retired=210     vs_spike=206     
 riscv_rand_jump_test_6             PASS     cfg=1:2048:2048  stall=0   cycles=1241     retired=201     vs_spike=200     
 rv32mi-p-breakpoint                KNOWN    cfg=1:64:64      stall=60  cycles=938      retired=75      vs_spike=74      no Sdtrig CSRs (Spike keeps tselect) | mismatch at instruction 74 |    core  pc 0x80000004 insn 0x34202f73 x30=0x00000002 |    spike pc 0x800001bc insn 0x7a001073 |    ok    pc 0x800001a8 insn 0x30551573 x10=0x80000004 |    ok    pc 0x800001ac insn 0x00800593 x11=0x00000008 |    ok    pc 0x800001b4 insn 0x30551073 |    ok    pc 0x800001b8 insn 0x30046073
 rv32mi-p-csr                       PASS     cfg=1:2048:2048  stall=0   cycles=1075     retired=166     vs_spike=163     
@@ -421,5 +421,5 @@ rv32um-p-remu                      PASS     cfg=0:2048:2048  stall=30  cycles=12
 sysregs                            PASS     cfg=1:64:64      stall=60  cycles=1839     retired=164     vs_spike=-       
 trap                               PASS     cfg=1:64:64      stall=60  cycles=4786     retired=403     vs_spike=403     
 
-419 of 422 programs pass, 182242 instructions compared with Spike, 0 failures, 3 known spec differences (283 s)
+419 of 422 programs pass, 182442 instructions compared with Spike, 0 failures, 3 known spec differences (134 s)
 functional coverage: 100.0 % (756 of 756 bins; 2 more waived)

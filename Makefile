@@ -438,11 +438,14 @@ synth-smoke:
 # an ORFS FLOW_VARIANT (results in .../rv32im/<variant>/, default base) and
 # PNR_ARGS passes ORFS variables, e.g. the clock-gated run:
 #   make pnr PNR_VARIANT=cg PNR_ARGS="INFER_CLKGATES=1 INFER_CLKGATES_MIN_NET_SIZE=4"
+# PNR_CONFIG picks another configuration file in pnr/<platform>/, e.g.
+#   make pnr PNR_CONFIG=config_lowpower.mk PNR_VARIANT=lp
 # The gate-level targets below follow PNR_VARIANT.
 PLATFORM    ?= sky130hd
 PNR_TARGET  ?=
 PNR_VARIANT ?= base
 PNR_ARGS    ?=
+PNR_CONFIG  ?= config.mk
 PNR_DIR     := $(BUILD)/pnr
 ORFS_IMAGE  ?= $(shell head -1 $(HOME)/riscv-tools/orfs-image.txt 2>/dev/null)
 # the base variant keeps the original directory and log names
@@ -456,10 +459,10 @@ pnr:
 	sv2v -DSYNTHESIS $(RTL_FILES) pnr/rv_chip.sv > $(PNR_DIR)/src/rv_chip.v.new
 	cmp -s $(PNR_DIR)/src/rv_chip.v.new $(PNR_DIR)/src/rv_chip.v && rm $(PNR_DIR)/src/rv_chip.v.new \
 	  || mv $(PNR_DIR)/src/rv_chip.v.new $(PNR_DIR)/src/rv_chip.v
-	cp -p pnr/$(PLATFORM)/config.mk pnr/$(PLATFORM)/constraint.sdc $(PNR_DIR)/$(PLATFORM)/
+	cp -p pnr/$(PLATFORM)/*.mk pnr/$(PLATFORM)/constraint.sdc $(PNR_DIR)/$(PLATFORM)/
 	set -o pipefail; sudo docker run --rm -u $$(id -u):$$(id -g) -e HOME=/tmp \
 	  -v $(PNR_DIR):/work $(ORFS_IMAGE) bash -c "source ./env.sh > /dev/null && \
-	  make -C flow DESIGN_CONFIG=/work/$(PLATFORM)/config.mk WORK_HOME=/work/$(PLATFORM) \
+	  make -C flow DESIGN_CONFIG=/work/$(PLATFORM)/$(PNR_CONFIG) WORK_HOME=/work/$(PLATFORM) \
 	  FLOW_VARIANT=$(PNR_VARIANT) $(PNR_ARGS) $(PNR_TARGET)" \
 	  2>&1 | tee $(PNR_DIR)/$(PLATFORM)/flow$(VSUF)$(if $(PNR_TARGET),_$(PNR_TARGET)).log
 

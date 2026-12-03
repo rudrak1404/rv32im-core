@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Summarise an OpenROAD-flow-scripts run from its metrics files.
 
-  pnr_summary.py --work DIR --platform P [--report FILE]
+  pnr_summary.py --work DIR --platform P [--variant V] [--report FILE]
                  [--log docs/timing_log.md --change "what changed"]
 
 DIR is $(BUILD)/pnr/<platform> (make pnr). Reads the per-step metrics ORFS
@@ -31,9 +31,10 @@ def main():
     ap.add_argument("--report")
     ap.add_argument("--log")
     ap.add_argument("--change", default="")
+    ap.add_argument("--variant", default="base", help="ORFS FLOW_VARIANT (make pnr PNR_VARIANT)")
     a = ap.parse_args()
     unit = UNIT.get(a.platform, "ns")
-    sub = os.path.join(a.platform, "rv32im", "base")
+    sub = os.path.join(a.platform, "rv32im", a.variant)
     base = os.path.join(a.work)
     logs = os.path.join(base, "logs", sub)
     fin = json.load(open(os.path.join(logs, "6_report.json")))

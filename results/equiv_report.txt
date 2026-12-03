@@ -1,23 +1,23 @@
 miter            expected  result    seconds  detail
-LU               PASS      PASS          110  53 frames
-LU:NEG           FAIL      FAIL          100  assertion fails in frame 51 (/home/rudra/rv32im_build/equiv/LU_NEG.cex)
-X0               PASS      PASS           98  50 frames
-X0:NEG           FAIL      FAIL           92  assertion fails in frame 48 (/home/rudra/rv32im_build/equiv/X0_NEG.cex)
-RF               PASS      PASS         1037  53 frames
-RF:NEG           FAIL      FAIL           95  assertion fails in frame 51 (/home/rudra/rv32im_build/equiv/RF_NEG.cex)
-ALU_R            PASS      PASS          146  53 frames
-ALU_R:NEG        FAIL      FAIL           95  assertion fails in frame 51 (/home/rudra/rv32im_build/equiv/ALU_R_NEG.cex)
-ALU_I            PASS      PASS           90  47 frames
-ALU_I:NEG        FAIL      FAIL           82  assertion fails in frame 45 (/home/rudra/rv32im_build/equiv/ALU_I_NEG.cex)
-BR               PASS      PASS          157  65 frames
-BR:NEG           FAIL      FAIL           83  assertion fails in frame 63 (/home/rudra/rv32im_build/equiv/BR_NEG.cex)
-LS               PASS      PASS           83  56 frames
-LS:NEG           FAIL      FAIL           77  assertion fails in frame 54 (/home/rudra/rv32im_build/equiv/LS_NEG.cex)
-JMP              PASS      PASS           78  62 frames
-JMP:NEG          FAIL      FAIL           78  assertion fails in frame 60 (/home/rudra/rv32im_build/equiv/JMP_NEG.cex)
-MD               PASS      PASS          259  130 frames
-MD:NEG           FAIL      FAIL           81  assertion fails in frame 128 (/home/rudra/rv32im_build/equiv/MD_NEG.cex)
-MD_CORNER        PASS      PASS          117  130 frames
-MD_CORNER:NEG    FAIL      FAIL           81  assertion fails in frame 128 (/home/rudra/rv32im_build/equiv/MD_CORNER_NEG.cex)
+LU               PASS      PASS          286  53 frames
+LU:NEG           FAIL      FAIL          267  assertion fails in frame 51 (/home/rudra/rv32im_build/equiv/LU_NEG.cex)
+X0               PASS      PASS          217  50 frames
+X0:NEG           FAIL      FAIL          263  assertion fails in frame 48 (/home/rudra/rv32im_build/equiv/X0_NEG.cex)
+RF               PASS      PASS         1466  53 frames
+RF:NEG           FAIL      FAIL          269  assertion fails in frame 51 (/home/rudra/rv32im_build/equiv/RF_NEG.cex)
+ALU_R            PASS      PASS          310  53 frames
+ALU_R:NEG        FAIL      FAIL          259  assertion fails in frame 51 (/home/rudra/rv32im_build/equiv/ALU_R_NEG.cex)
+ALU_I            PASS      PASS          275  47 frames
+ALU_I:NEG        FAIL      FAIL          256  assertion fails in frame 45 (/home/rudra/rv32im_build/equiv/ALU_I_NEG.cex)
+BR               PASS      PASS          329  65 frames
+BR:NEG           FAIL      FAIL          266  assertion fails in frame 63 (/home/rudra/rv32im_build/equiv/BR_NEG.cex)
+LS               PASS      PASS          255  56 frames
+LS:NEG           FAIL      FAIL          244  assertion fails in frame 54 (/home/rudra/rv32im_build/equiv/LS_NEG.cex)
+JMP              PASS      PASS          266  62 frames
+JMP:NEG          FAIL      FAIL          262  assertion fails in frame 60 (/home/rudra/rv32im_build/equiv/JMP_NEG.cex)
+MD               PASS      PASS          315  130 frames
+MD:NEG           FAIL      FAIL          100  assertion fails in frame 128 (/home/rudra/rv32im_build/equiv/MD_NEG.cex)
+MD_CORNER        PASS      PASS          134  130 frames
+MD_CORNER:NEG    FAIL      FAIL           98  assertion fails in frame 128 (/home/rudra/rv32im_build/equiv/MD_CORNER_NEG.cex)
 
 10 of 10 miters pass (this core and ultraembedded store the same value for every symbolic input), 10 of 10 negative controls fail as they must; 0 unexpected

@@ -9,6 +9,12 @@
 // Splitting the multiply across two stages keeps it off the EX critical path.
 // The result is available at the end of MEM, so a dependent instruction that
 // follows directly needs one stall cycle (handled like a load-use hazard).
+//
+// Low power: valid says a multiply is in EX. Without one, the operands are
+// held at zero (operand isolation: the partial-product arrays do not toggle
+// with every other instruction's operands) and the pipeline register keeps
+// its value (its enable, en & valid, becomes a clock gate in synthesis). The
+// register is read only for a multiply, so the result is unchanged.
 
 module rv_mul
   import rv_pkg::*;
@@ -16,6 +22,7 @@ module rv_mul
   input  logic        clk,
   input  logic        rst_n,
   input  logic        en,       // EX -> MEM transfer of the pipeline
+  input  logic        valid,    // a multiply is in EX
   // stage 1 (EX)
   input  md_op_e      op,
   input  logic [31:0] a,
@@ -24,14 +31,19 @@ module rv_mul
   output logic [31:0] result
 );
 
+  // Operand isolation
+  logic [31:0] a_i, b_i;
+  assign a_i = valid ? a : 32'd0;
+  assign b_i = valid ? b : 32'd0;
+
   // Operand sign extension to 33 bits.
   logic a_signed, b_signed;
   assign a_signed = (op == MD_MULH) || (op == MD_MULHSU);
   assign b_signed = (op == MD_MULH);
 
   logic signed [32:0] a_s, b_s;
-  assign a_s = {a_signed & a[31], a};
-  assign b_s = {b_signed & b[31], b};
+  assign a_s = {a_signed & a_i[31], a_i};
+  assign b_s = {b_signed & b_i[31], b_i};
 
   // B = b_hi * 2^16 + b_lo, with b_hi signed (17 bits) and b_lo unsigned.
   logic signed [16:0] b_hi, b_lo;
@@ -55,7 +67,7 @@ module rv_mul
       p_hi_q <= '0;
       p_lo_q <= '0;
       hi_q   <= 1'b0;
-    end else if (en) begin
+    end else if (en && valid) begin
       p_hi_q <= p_hi;
       p_lo_q <= p_lo;
       hi_q   <= (op != MD_MUL);
@@ -82,8 +94,8 @@ module rv_mul
     endcase
   end
   always_ff @(posedge clk or negedge rst_n) begin
-    if (!rst_n)  alt_q <= '0;
-    else if (en) alt_q <= alt_d;
+    if (!rst_n)           alt_q <= '0;
+    else if (en && valid) alt_q <= alt_d;
   end
   assign result = alt_q;
 `else

@@ -65,12 +65,27 @@ PERF = "performance only"
 SURVIVOR_NOTES = {
     ("rv_axi_master.sv", 76, 18, "CST01"):
         f"{EQUIV}: reset value of w_pend; W_IDLE sets it before W_SEND reads it",
-    ("rv_core.sv", 476, 22, "CST01"):
+    ("rv_core.sv", 482, 22, "CST01"):
         f"{EQUIV}: reset value of m_mispredict, read only with m_valid",
     ("rv_core.sv", 249, 20, "CST01"):
         f"{EQUIV}: reset value of e_exc_in, read only with e_valid",
-    ("rv_core.sv", 603, 21, "CST01"):
+    ("rv_core.sv", 609, 21, "CST01"):
         f"{EQUIV}: reset value of w_trap, read only with w_valid",
+    ("rv_core.sv", 496, 20, "CST01"):
+        f"{EQUIV}: reset value of m_exc_in, read only with m_valid",
+    ("rv_core.sv", 439, 30, "LCR&&"):
+        f"{PERF}: the divider is acknowledged during a freeze (it ignores the "
+        "acknowledge while busy); it returns to idle, the divide still in EX starts "
+        "again and computes the same result",
+    ("rv_bpred.sv", 84, 25, "ROR=="):
+        f"{PERF}: BHT counter update; EX checks every prediction",
+    ("rv_bpred.sv", 57, 39, "LCR&&"):
+        f"{PERF}: a BTB lookup that ignores the valid bit or the tag predicts from a "
+        "wrong entry; EX checks every prediction",
+    ("rv_icache.sv", 93, 16, "LCR&&"):
+        f"{EQUIV}: the fill buffer is also written in cycles without an acknowledge, "
+        "but the last write to each word before fill_word moves on is the acknowledged "
+        "one",
     ("rv_decoder.sv", 195, 48, "LCR||"):
         f"{EQUIV}: ctrl.csr_rd is never read (dead field)",
     ("rv_axi_master.sv", 136, 25, "ROR=="):

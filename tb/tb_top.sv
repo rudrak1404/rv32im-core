@@ -441,6 +441,11 @@ module tb_top #(
         $fatal(1);
       end
 
+      // the core never halts (RVFI: rvfi_halt only for a halting instruction)
+      if (rvfi_valid && rvfi_halt) begin
+        $display("ERROR: rvfi_halt set at pc 0x%08h", rvfi_pc_rdata);
+        $fatal(1);
+      end
       if (is_store && rvfi_mem_addr == CONSOLE && rvfi_mem_wmask[0])
         $write("%c", rvfi_mem_wdata[7:0]);
       if (is_store && !exit_seen && rvfi_mem_addr == {tohost_addr[31:2], 2'b00} &&

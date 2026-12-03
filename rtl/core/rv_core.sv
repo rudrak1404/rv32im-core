@@ -409,13 +409,19 @@ module rv_core
   assign dmem_addr  = alu_y;
   assign dmem_wdata = e_wdata;
 
-  // Multiply (stage 1 here, stage 2 in MEM)
+  // Multiply (stage 1 here, stage 2 in MEM). Only a multiply in EX drives
+  // the multiplier's inputs and loads its product registers (low power:
+  // operand isolation, and an enable the synthesis turns into clock gating).
   logic [31:0] mul_result;
+  logic        e_is_mul;
+
+  assign e_is_mul = e_valid && e_ctrl.md_en && !e_ctrl.md_op[2];
 
   rv_mul u_mul (
     .clk    (clk),
     .rst_n  (rst_n),
     .en     (!hold_m),
+    .valid  (e_is_mul),
     .op     (e_ctrl.md_op),
     .a      (e_rs1_fwd),
     .b      (e_rs2_fwd),

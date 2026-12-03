@@ -59,7 +59,7 @@ module tb_muldiv;
   md_op_e      mul_op;
   logic [31:0] mul_a, mul_b, mul_y;
 
-  rv_mul u_mul (.clk(clk), .rst_n(rst_n), .en(mul_en), .op(mul_op),
+  rv_mul u_mul (.clk(clk), .rst_n(rst_n), .en(mul_en), .valid(1'b1), .op(mul_op),
                 .a(mul_a), .b(mul_b), .result(mul_y));
 
   // One operation per cycle with en held high: each result is checked right
