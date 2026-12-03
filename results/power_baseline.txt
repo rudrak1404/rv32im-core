@@ -1,0 +1,21 @@
+Power on sky130hd 6_final.v (baseline), typical corner, clock period 10.0 ns
+  workload: CoreMark timed part, 1 iteration(s), 545590 cycles
+  group           internal    switching   leakage     total (mW)
+  default activity:
+    Sequential        75.2679      0.0936      0.0002     75.3617
+    Combinational      0.2907      0.8684      0.0001      1.1593
+    Clock             38.1333     28.0496      0.0000     66.1829
+    Macro              0.0000      0.0000      0.0000      0.0000
+    Pad                0.0000      0.0000      0.0000      0.0000
+    Total            113.6881     29.0115      0.0003    142.6999
+  CoreMark activity:
+    Sequential        75.4316      0.5077      0.0002     75.9395
+    Combinational      3.1007      6.6193      0.0001      9.7202
+    Clock             38.1333     28.0496      0.0000     66.1829
+    Macro              0.0000      0.0000      0.0000      0.0000
+    Pad                0.0000      0.0000      0.0000      0.0000
+    Total            116.6654     35.1762      0.0003    151.8419
+  CoreMark activity: 151.842 mW, 828.43 uJ per CoreMark iteration, 1518.42 pJ per cycle
+  activity annotation:
+    saif        194137
+    unannotated     2

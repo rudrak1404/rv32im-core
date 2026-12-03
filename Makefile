@@ -13,6 +13,7 @@
 #   make perf        tests/perf/*.S in the four CACHED x BPRED configurations
 #   make coremark    EEMBC CoreMark (not a certified score), results checked
 #   make gl-coremark the same on the gate-level netlist
+#   make gl-power    power from CoreMark's switching activity (routed netlist)
 #   make formal      riscv-formal checks on the core (SymbiYosys)
 #   make sva         proofs of the AXI master and D-cache properties
 #   make riscvdv     riscv-dv (pygen) programs, validated on Spike
@@ -59,7 +60,7 @@ RT_ENV := -I$(RT)/env/p -I$(RT)/isa/macros/scalar -T$(RT)/env/p/link.ld
 PY := python3
 
 .PHONY: all lint unit sim isa directed hw perf coremark negctl check-spike lockstep random compliance formal sva \
-        check-venv riscvdv uvm mutation equiv synth-smoke pnr gl gl-coremark gl-compliance clean
+        check-venv riscvdv uvm mutation equiv synth-smoke pnr gl gl-coremark gl-power gl-compliance clean
 
 all: lint unit isa directed hw
 
@@ -200,14 +201,15 @@ CM_OPT   ?= -O2
 CM_SRCS  := tests/coremark/crt.S tests/coremark/core_portme.c \
             $(addprefix $(CM_DIR)/,core_list_join.c core_main.c core_matrix.c core_state.c core_util.c)
 CM_ELF   := $(BUILD)/coremark/coremark-i$(CM_ITER).elf
+CM_CC     = $(RISCV_CC) -march=rv32im_zicsr -mabi=ilp32 -static -mcmodel=medany -nostdlib \
+            -nostartfiles -ffreestanding $(CM_OPT) '-DFLAGS_STR="$(CM_OPT)"' \
+            -Itests/coremark -I$(CM_DIR) -Ttests/coremark/link.ld -Wl,--no-warn-rwx-segments
+CM_DEPS  := $(CM_SRCS) tests/coremark/core_portme.h tests/coremark/link.ld
 
-$(CM_ELF): $(CM_SRCS) tests/coremark/core_portme.h tests/coremark/link.ld
+$(CM_ELF): $(CM_DEPS)
 	@test -f $(CM_DIR)/core_main.c || { echo "CoreMark not found: run scripts/fetch_deps.sh"; exit 1; }
 	@mkdir -p $(dir $@)
-	$(RISCV_CC) -march=rv32im_zicsr -mabi=ilp32 -static -mcmodel=medany -nostdlib -nostartfiles \
-	  -ffreestanding $(CM_OPT) -DITERATIONS=$(CM_ITER) '-DFLAGS_STR="$(CM_OPT)"' \
-	  -Itests/coremark -I$(CM_DIR) -Ttests/coremark/link.ld -Wl,--no-warn-rwx-segments \
-	  $(CM_SRCS) -lgcc -o $@
+	$(CM_CC) -DITERATIONS=$(CM_ITER) $(CM_SRCS) -lgcc -o $@
 
 coremark: $(SIM) $(CM_ELF)
 	$(PY) scripts/coremark_run.py --sim $(SIM) --elf $(CM_ELF) --work $(BUILD)/coremark/run $(SIM_OPTS) \
@@ -432,11 +434,19 @@ synth-smoke:
 # caches and only clock, reset and the AXI port. pnr/<PLATFORM>/ holds the
 # ORFS config and the SDC; everything runs in $(BUILD)/pnr/<PLATFORM>
 # (/work in the container). PNR_TARGET picks an ORFS step (synth, floorplan,
-# place, cts, route, finish); empty runs the whole flow.
-PLATFORM   ?= sky130hd
-PNR_TARGET ?=
-PNR_DIR    := $(BUILD)/pnr
-ORFS_IMAGE ?= $(shell head -1 $(HOME)/riscv-tools/orfs-image.txt 2>/dev/null)
+# place, cts, route, finish); empty runs the whole flow. PNR_VARIANT names
+# an ORFS FLOW_VARIANT (results in .../rv32im/<variant>/, default base) and
+# PNR_ARGS passes ORFS variables, e.g. the clock-gated run:
+#   make pnr PNR_VARIANT=cg PNR_ARGS="INFER_CLKGATES=1 INFER_CLKGATES_MIN_NET_SIZE=4"
+# The gate-level targets below follow PNR_VARIANT.
+PLATFORM    ?= sky130hd
+PNR_TARGET  ?=
+PNR_VARIANT ?= base
+PNR_ARGS    ?=
+PNR_DIR     := $(BUILD)/pnr
+ORFS_IMAGE  ?= $(shell head -1 $(HOME)/riscv-tools/orfs-image.txt 2>/dev/null)
+# the base variant keeps the original directory and log names
+VSUF        := $(if $(filter base,$(PNR_VARIANT)),,-$(PNR_VARIANT))
 
 pnr:
 	@test -n "$(ORFS_IMAGE)" || { echo "ORFS image not installed: run scripts/install_tools.sh"; exit 1; }
@@ -449,18 +459,21 @@ pnr:
 	cp -p pnr/$(PLATFORM)/config.mk pnr/$(PLATFORM)/constraint.sdc $(PNR_DIR)/$(PLATFORM)/
 	set -o pipefail; sudo docker run --rm -u $$(id -u):$$(id -g) -e HOME=/tmp \
 	  -v $(PNR_DIR):/work $(ORFS_IMAGE) bash -c "source ./env.sh > /dev/null && \
-	  make -C flow DESIGN_CONFIG=/work/$(PLATFORM)/config.mk WORK_HOME=/work/$(PLATFORM) $(PNR_TARGET)" \
-	  2>&1 | tee $(PNR_DIR)/$(PLATFORM)/flow$(if $(PNR_TARGET),_$(PNR_TARGET)).log
+	  make -C flow DESIGN_CONFIG=/work/$(PLATFORM)/config.mk WORK_HOME=/work/$(PLATFORM) \
+	  FLOW_VARIANT=$(PNR_VARIANT) $(PNR_ARGS) $(PNR_TARGET)" \
+	  2>&1 | tee $(PNR_DIR)/$(PLATFORM)/flow$(VSUF)$(if $(PNR_TARGET),_$(PNR_TARGET)).log
 
 # Gate-level simulation of the place-and-route netlist: tb_top with
 # -DGATE_LEVEL around rv_chip, the standard cells as functional models that
 # Yosys writes from the Liberty file (zero delay: timing is the STA's job).
-# GL_NETLIST may point at another netlist, e.g. the synthesis one.
+# The clock-gating cells have no Liberty function, so tb/gl_icg_<platform>.v
+# models them. GL_NETLIST may point at another netlist, e.g. the synthesis one.
 GL_LIB     := sky130_fd_sc_hd__tt_025C_1v80.lib
 GL_DIR     := $(PNR_DIR)/gl
 GL_CELLS   := $(GL_DIR)/$(PLATFORM)_cells.v
-GL_NETLIST ?= $(PNR_DIR)/$(PLATFORM)/results/$(PLATFORM)/rv32im/base/6_final.v
-GL_SIM     := $(GL_DIR)/sim-$(PLATFORM)-$(basename $(notdir $(GL_NETLIST)))/Vtb_top
+GL_ICG     := $(wildcard tb/gl_icg_$(PLATFORM).v)
+GL_NETLIST ?= $(PNR_DIR)/$(PLATFORM)/results/$(PLATFORM)/rv32im/$(PNR_VARIANT)/6_final.v
+GL_SIM     := $(GL_DIR)/sim-$(PLATFORM)$(VSUF)-$(basename $(notdir $(GL_NETLIST)))/Vtb_top
 
 $(GL_CELLS):
 	@mkdir -p $(GL_DIR)
@@ -469,12 +482,12 @@ $(GL_CELLS):
 	  -ignore_miss_func flow/platforms/$(PLATFORM)/lib/$(GL_LIB); write_verilog -noattr \
 	  /work/gl/$(PLATFORM)_cells.v'"
 
-$(GL_SIM): $(GL_CELLS) $(GL_NETLIST) tb/tb_top.sv
-	@! grep -qE "sky130_fd_sc_hd__s?dlclkp" $(GL_NETLIST) || \
-	  { echo "the netlist uses clock-gating cells, which have no functional model"; exit 1; }
+$(GL_SIM): $(GL_CELLS) $(GL_ICG) $(GL_NETLIST) tb/tb_top.sv
+	@! grep -qE "sky130_fd_sc_hd__s?dlclkp|ICGx" $(GL_NETLIST) || test -n "$(GL_ICG)" || \
+	  { echo "the netlist uses clock-gating cells and tb/gl_icg_$(PLATFORM).v is missing"; exit 1; }
 	@mkdir -p $(dir $@)
 	$(VERILATOR) --binary -O2 -j 0 --timing -Wno-fatal -Wno-lint -Wno-style -DGATE_LEVEL \
-	  --top-module tb_top -Mdir $(dir $@) $(GL_CELLS) $(GL_NETLIST) tb/tb_top.sv -o Vtb_top \
+	  --top-module tb_top -Mdir $(dir $@) $(GL_CELLS) $(GL_ICG) $(GL_NETLIST) tb/tb_top.sv -o Vtb_top \
 	  > $(dir $@)build.log 2>&1 || (tail -20 $(dir $@)build.log; exit 1)
 
 gl: $(GL_SIM) $(ISA_ELFS) $(DIRECTED_ELFS) $(HW_ELFS)
@@ -487,6 +500,43 @@ gl-coremark: $(GL_SIM) $(CM_ELF)
 	$(PY) scripts/coremark_run.py --sim $(GL_SIM) --elf $(CM_ELF) --work $(GL_DIR)/coremark $(SIM_OPTS) \
 	  --label "gate-level $(PLATFORM) netlist ($(notdir $(GL_NETLIST)))" \
 	  --report $(RESULTS)/gl_coremark_report.txt
+
+# Power from CoreMark's switching activity on the routed netlist: the
+# gate-level simulator built with --trace-saif (Verilator 5.046 from
+# scripts/install_tools.sh), CoreMark with -DPOWER_WINDOW (PWR_ITER
+# iterations, the timed part only), then report_power in the ORFS container
+# (scripts/power.tcl). POWER_TAG names the report: results/power_<tag>.txt.
+VERILATOR_SAIF ?= $(HOME)/riscv-tools/verilator/bin/verilator
+PWR_ITER   ?= 1
+PWR_PERIOD ?= 10
+POWER_TAG  ?= $(PLATFORM)
+PWR_DIR    := $(PNR_DIR)/power-$(POWER_TAG)
+PWR_SIM    := $(PNR_DIR)/gl/saif-$(PLATFORM)$(VSUF)-$(basename $(notdir $(GL_NETLIST)))/Vtb_top
+PWR_ELF    := $(BUILD)/coremark/coremark-power-i$(PWR_ITER).elf
+PWR_DESIGN := $(dir $(GL_NETLIST))
+
+$(PWR_ELF): $(CM_DEPS)
+	@mkdir -p $(dir $@)
+	$(CM_CC) -DITERATIONS=$(PWR_ITER) -DPOWER_WINDOW $(CM_SRCS) -lgcc -o $@
+
+$(PWR_SIM): $(GL_CELLS) $(GL_ICG) $(GL_NETLIST) tb/tb_top.sv
+	@! grep -qE "sky130_fd_sc_hd__s?dlclkp|ICGx" $(GL_NETLIST) || test -n "$(GL_ICG)" || \
+	  { echo "the netlist uses clock-gating cells and tb/gl_icg_$(PLATFORM).v is missing"; exit 1; }
+	@test -x $(VERILATOR_SAIF) || { echo "Verilator with SAIF not found: run scripts/install_tools.sh"; exit 1; }
+	@mkdir -p $(dir $@)
+	@# --trace-underscore: the netlist's nets and cells are named _123_, which
+	@# Verilator leaves out of traces by default
+	$(VERILATOR_SAIF) --binary -O2 -j 0 --timing --trace-saif --trace-underscore \
+	  -Wno-fatal -Wno-lint -Wno-style \
+	  -DGATE_LEVEL --top-module tb_top -Mdir $(dir $@) $(GL_CELLS) $(GL_ICG) $(GL_NETLIST) tb/tb_top.sv \
+	  -o Vtb_top > $(dir $@)build.log 2>&1 || (tail -20 $(dir $@)build.log; exit 1)
+
+gl-power: $(PWR_SIM) $(PWR_ELF)
+	$(PY) scripts/power_run.py --sim $(PWR_SIM) --elf $(PWR_ELF) --work $(PWR_DIR) \
+	  --pnr-dir $(PNR_DIR) --image $(ORFS_IMAGE) --lib flow/platforms/$(PLATFORM)/lib/$(GL_LIB) \
+	  --design $(PWR_DESIGN) --iterations $(PWR_ITER) --period-ns $(PWR_PERIOD) \
+	  --label "$(PLATFORM) $(notdir $(GL_NETLIST)) ($(POWER_TAG))" \
+	  --report $(RESULTS)/power_$(POWER_TAG).txt
 
 # riscv-arch-test through RISCOF on the gate-level netlist (signatures against Spike)
 gl-compliance: $(GL_SIM)

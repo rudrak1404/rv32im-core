@@ -38,8 +38,18 @@ static inline ee_u32 read_cycle(void) {
   return c;
 }
 
-void start_time(void) { start_time_val = read_cycle(); }
-void stop_time(void)  { stop_time_val  = read_cycle(); }
+/* POWER_WINDOW builds mark the timed part on the testbench scratch register
+ * (0x1000_0010), so tb_top +dump_window records switching activity for
+ * exactly that part and ends the run at its end. */
+#ifdef POWER_WINDOW
+#define SCRATCH ((volatile ee_u32 *)0x10000010u)
+#define MARK(v) (*SCRATCH = (v))
+#else
+#define MARK(v) ((void)0)
+#endif
+
+void start_time(void) { MARK(0xC0DE0001u); start_time_val = read_cycle(); }
+void stop_time(void)  { stop_time_val = read_cycle(); MARK(0xC0DE0002u); }
 CORE_TICKS get_time(void) { return (CORE_TICKS)(stop_time_val - start_time_val); }
 secs_ret time_in_secs(CORE_TICKS ticks) { return ((secs_ret)ticks) / (secs_ret)EE_TICKS_PER_SEC; }
 

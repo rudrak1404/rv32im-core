@@ -31,6 +31,12 @@
 //   +max_cycles=<n>      timeout (default 2,000,000)
 //   +trace=<file>        retire trace (same format as Spike --log-commits)
 //   +vcd=<file>          waveform dump
+//   +dump_window=<file>  CACHED only: dump the DUT's activity from the write
+//                        of 0xC0DE0001 to the scratch register until the
+//                        write of 0xC0DE0002, which ends the run (CoreMark
+//                        built with -DPOWER_WINDOW marks its timed part so).
+//                        The format is the build's: VCD, or SAIF when built
+//                        with --trace-saif (make gl-power)
 //   +signature=<file> +sig_begin=<hex> +sig_end=<hex>
 //                        at the end, write the words in [begin, end) to <file>,
 //                        one per line (riscv-arch-test / RISCOF signature)
@@ -93,6 +99,10 @@ module tb_top #(
   bit          bus_tohost;          // CACHED: a nonzero tohost store reached RAM
   logic [31:0] bus_exit_value;      //   the value written
   logic [31:0] scratch;             // the scratch register
+  longint      cycles, retired;
+  string       window_file;         // +dump_window
+  bit          window_on;
+  longint      window_start;
 
   if (CACHED != 0) begin : g_cached
     // ---------------------------------------------------------------- DUT
@@ -231,6 +241,17 @@ module tb_top #(
         if (aw_got && w_got && !bvalid && !hold(4)) begin
           if (in_ram(aw_addr)) mem[aw_idx] <= merge(mem[aw_idx], w_data, w_strb);
           if (aw_addr == SCRATCH) scratch <= merge(scratch, w_data, w_strb);
+          // +dump_window: activity dump between two marker writes
+          if (aw_addr == SCRATCH && w_data == 32'hC0DE_0001 && window_file != "" && !window_on) begin
+            window_on    <= 1'b1;
+            window_start <= cycles;
+            $dumpfile(window_file);
+            $dumpvars(0, dut);
+          end
+          if (aw_addr == SCRATCH && w_data == 32'hC0DE_0002 && window_on) begin
+            $display("DUMP WINDOW cycles=%0d", cycles - window_start);
+            $finish;
+          end
           if (aw_addr == {tohost_addr[31:2], 2'b00} && w_data != 32'd0) begin
             bus_tohost     <= 1'b1;
             bus_exit_value <= w_data;
@@ -350,7 +371,6 @@ module tb_top #(
 
   // ------------------------------------------------------------------ run control
   longint      max_cycles;
-  longint      cycles, retired;
   longint      end_cycles, end_retired;
   int          trace_fd;
   string       hex_file, trace_file, vcd_file, sig_file;
@@ -378,6 +398,8 @@ module tb_top #(
       $dumpfile(vcd_file);
       $dumpvars(0, tb_top);
     end
+    if (!$value$plusargs("dump_window=%s", window_file)) window_file = "";
+    window_on = 1'b0;
     cycles    = 0;
     retired   = 0;
     exit_seen = 1'b0;

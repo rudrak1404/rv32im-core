@@ -45,7 +45,7 @@ clock of the same period with 20 % of the period on each side.
 | Detailed routing | 0 DRC violations |
 | DRC (KLayout, the platform's sky130hd deck, on the final GDS) | 0 violations (19 minutes, peak 9.6 GB) |
 | LVS (KLayout, final GDS against the routed netlist) | netlists match (3 h 44 min, peak 1.5 GB) |
-| Power | 142.7 mW at ORFS's default activity; the real number needs switching activity from a workload (week 7) |
+| Power | 151.8 mW running CoreMark (switching activity from gate-level simulation, see below); 142.7 mW at ORFS's default activity |
 | Runtime | about 51 minutes for the whole flow, 23 of them in detailed routing |
 
 Worst setup path: from the destination-register field of WB (w_rd) through
@@ -129,9 +129,39 @@ tohost write over AXI and takes console output from the bus.
 
 The synthesis netlist passed the same 75 before place and route.
 
+## Power from CoreMark's switching activity (make gl-power)
+
+The routed sky130hd netlist runs one CoreMark iteration in gate-level
+simulation (Verilator 5.046 with --trace-saif). CoreMark built with
+-DPOWER_WINDOW writes markers at the start and end of its timed part, and
+the testbench (+dump_window) records the switching activity of every net
+between them: 545,590 cycles. OpenROAD's report_power reads that SAIF file
+with the routed design and its parasitics (scripts/power_run.py,
+scripts/power.tcl). 194,137 pins get their activity from the simulation, 2
+do not.
+
+| Group | Default activity (mW) | CoreMark activity (mW) |
+| --- | --- | --- |
+| Sequential (flip-flops) | 75.36 | 75.94 |
+| Combinational | 1.16 | 9.72 |
+| Clock tree | 66.18 | 66.18 |
+| Total | 142.70 | 151.84 |
+
+At 100 MHz that is 1.52 nJ per cycle and 828 uJ per CoreMark iteration
+(results/power_baseline.txt). About 94 % of the power is the clock: the
+flip-flops' internal power is almost all from their clock pins (16,877
+flip-flops, most of them in the cache arrays and the branch predictor, which
+are written rarely but clocked every cycle), plus the clock tree. That is
+what week 7's clock gating goes after.
+
+Notes:
+- Verilator leaves signals whose names start with an underscore out of its
+  traces unless --trace-underscore is given; without it, 30 % of the
+  netlist's pins (Yosys names nets _123_) had no activity, and the total
+  came out 1.5 mW higher.
+- Typical corner, 25 C, 1.8 V; the clock at 10 ns as in the SDC.
+
 ## Not done yet
 
 - Signoff at the slow and fast corners: the ORFS sky130hd platform ships only
   the typical library, so setup and hold are signed off at tt only.
-- Power from real switching activity: the power figures here use ORFS's
-  default activity; week 7 measures with a CoreMark activity dump.
