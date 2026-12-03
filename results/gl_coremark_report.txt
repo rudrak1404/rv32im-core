@@ -1,0 +1,7 @@
+CoreMark on gate-level sky130hd netlist (6_final.v): PASS
+  iterations 10, ticks (cycles in the timed part) 5458226
+  CoreMark/MHz 1.832
+  whole run: 5496753 cycles
+  crclist 0xe714, crcmatrix 0x1fd7, crcstate 0x8e3a (reference 0xe714, 0x1fd7, 0x8e3a), crcfinal 0xfcaf
+  compiler GCC14.2.0, flags -O2
+  not a certified CoreMark score: a simulation, far shorter than the 10 s CoreMark asks for

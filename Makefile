@@ -11,6 +11,8 @@
 #   make random      SEEDS random programs compared with Spike (default 1000)
 #   make compliance  riscv-arch-test through RISCOF, signatures compared with Spike
 #   make perf        tests/perf/*.S in the four CACHED x BPRED configurations
+#   make coremark    EEMBC CoreMark (not a certified score), results checked
+#   make gl-coremark the same on the gate-level netlist
 #   make formal      riscv-formal checks on the core (SymbiYosys)
 #   make sva         proofs of the AXI master and D-cache properties
 #   make riscvdv     riscv-dv (pygen) programs, validated on Spike
@@ -56,8 +58,8 @@ RT_ENV := -I$(RT)/env/p -I$(RT)/isa/macros/scalar -T$(RT)/env/p/link.ld
 
 PY := python3
 
-.PHONY: all lint unit sim isa directed hw perf negctl check-spike lockstep random compliance formal sva \
-        check-venv riscvdv uvm mutation equiv synth-smoke pnr gl gl-compliance clean
+.PHONY: all lint unit sim isa directed hw perf coremark negctl check-spike lockstep random compliance formal sva \
+        check-venv riscvdv uvm mutation equiv synth-smoke pnr gl gl-coremark gl-compliance clean
 
 all: lint unit isa directed hw
 
@@ -186,6 +188,31 @@ perf: $(PERF_ELFS)
 	    --work $(BUILD)/perf/run $(PERF_ELFS) | grep -v "passed," >> $(RESULTS)/perf_report.txt || exit 1; \
 	done
 	@cat $(RESULTS)/perf_report.txt
+
+# ----------------------------------------------------------------------------
+# CoreMark (EEMBC, third_party/coremark from scripts/fetch_deps.sh) with the
+# port in tests/coremark: the 2K performance run, CM_ITER iterations, checked
+# against CoreMark's reference CRCs by scripts/coremark_run.py. Not a
+# certified score (a simulation runs far shorter than the 10 s CoreMark asks).
+CM_DIR   := third_party/coremark
+CM_ITER  ?= 10
+CM_OPT   ?= -O2
+CM_SRCS  := tests/coremark/crt.S tests/coremark/core_portme.c \
+            $(addprefix $(CM_DIR)/,core_list_join.c core_main.c core_matrix.c core_state.c core_util.c)
+CM_ELF   := $(BUILD)/coremark/coremark-i$(CM_ITER).elf
+
+$(CM_ELF): $(CM_SRCS) tests/coremark/core_portme.h tests/coremark/link.ld
+	@test -f $(CM_DIR)/core_main.c || { echo "CoreMark not found: run scripts/fetch_deps.sh"; exit 1; }
+	@mkdir -p $(dir $@)
+	$(RISCV_CC) -march=rv32im_zicsr -mabi=ilp32 -static -mcmodel=medany -nostdlib -nostartfiles \
+	  -ffreestanding $(CM_OPT) -DITERATIONS=$(CM_ITER) '-DFLAGS_STR="$(CM_OPT)"' \
+	  -Itests/coremark -I$(CM_DIR) -Ttests/coremark/link.ld -Wl,--no-warn-rwx-segments \
+	  $(CM_SRCS) -lgcc -o $@
+
+coremark: $(SIM) $(CM_ELF)
+	$(PY) scripts/coremark_run.py --sim $(SIM) --elf $(CM_ELF) --work $(BUILD)/coremark/run $(SIM_OPTS) \
+	  --label "RTL, I-cache $(ICACHE) B, D-cache $(DCACHE) B, BPRED=$(BPRED)" \
+	  --report $(RESULTS)/coremark_report.txt
 
 # ----------------------------------------------------------------------------
 # Lockstep with Spike (installed by scripts/install_tools.sh into ~/riscv-tools)
@@ -454,6 +481,12 @@ gl: $(GL_SIM) $(ISA_ELFS) $(DIRECTED_ELFS) $(HW_ELFS)
 	@mkdir -p $(RESULTS)
 	$(PY) scripts/run_tests.py --sim $(GL_SIM) --work $(GL_DIR)/run $(SIM_OPTS) \
 	  --report $(RESULTS)/gl_report.txt $(ISA_SKIPS) $(ISA_ELFS) $(DIRECTED_ELFS) $(HW_ELFS)
+
+# CoreMark on the gate-level netlist (the same program as make coremark)
+gl-coremark: $(GL_SIM) $(CM_ELF)
+	$(PY) scripts/coremark_run.py --sim $(GL_SIM) --elf $(CM_ELF) --work $(GL_DIR)/coremark $(SIM_OPTS) \
+	  --label "gate-level $(PLATFORM) netlist ($(notdir $(GL_NETLIST)))" \
+	  --report $(RESULTS)/gl_coremark_report.txt
 
 # riscv-arch-test through RISCOF on the gate-level netlist (signatures against Spike)
 gl-compliance: $(GL_SIM)

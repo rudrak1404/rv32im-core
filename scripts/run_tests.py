@@ -39,14 +39,15 @@ def make_image(elf: str, work: str) -> str:
     return hexf
 
 
-def run_one(sim: str, elf: str, work: str, max_cycles: int, trace: bool, simargs=()):
+def run_one(sim: str, elf: str, work: str, max_cycles: int, trace: bool, simargs=(),
+            timeout: int = 600):
     name = os.path.splitext(os.path.basename(elf))[0]
     hexf = make_image(elf, work)
     args = [sim, f"+hex={hexf}", f"+tohost={tohost_address(elf)}",
             f"+max_cycles={max_cycles}", *simargs]
     if trace:
         args.append(f"+trace={os.path.join(work, name + '.trace')}")
-    proc = subprocess.run(args, capture_output=True, text=True, timeout=600)
+    proc = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
     text = proc.stdout + proc.stderr
     with open(os.path.join(work, name + ".log"), "w") as f:
         f.write(text)

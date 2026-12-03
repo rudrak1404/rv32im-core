@@ -469,6 +469,11 @@ insertion and the repair steps kept the function.
 - make gl refuses a netlist with clock-gating cells (the one cell family
   without a Liberty function); this one has none.
 - The synthesis netlist passed the same 75 before place and route.
+- make gl-coremark runs CoreMark (10 iterations, about 5.5 million cycles)
+  on the netlist. CoreMark checks its own list, matrix and state CRCs
+  against reference values; scripts/coremark_run.py also requires the run to
+  end without a trap. The timed cycle count matches the RTL exactly
+  (5,458,226), so the netlist is cycle-equivalent on this workload too.
 
 ## Coverage waivers (so far)
 

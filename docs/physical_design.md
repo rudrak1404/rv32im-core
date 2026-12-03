@@ -125,6 +125,7 @@ tohost write over AXI and takes console output from the bus.
 | --- | --- |
 | riscv-tests, directed and hw tests (make gl) | 75 of 75 pass, 3 skipped by design (results/gl_report.txt) |
 | riscv-arch-test through RISCOF (make gl-compliance) | 63 of 63, signatures match Spike (results/gl_compliance_report.txt) |
+| CoreMark, 10 iterations (make gl-coremark) | Passes CoreMark's CRC checks; 5,458,226 timed cycles, the same as the RTL with 512-byte caches: 1.83 CoreMark/MHz, 183 iterations/s at 100 MHz (not a certified score; results/gl_coremark_report.txt) |
 
 The synthesis netlist passed the same 75 before place and route.
 
@@ -132,4 +133,5 @@ The synthesis netlist passed the same 75 before place and route.
 
 - Signoff at the slow and fast corners: the ORFS sky130hd platform ships only
   the typical library, so setup and hold are signed off at tt only.
-- CoreMark on the gate-level netlist (on hold).
+- Power from real switching activity: the power figures here use ORFS's
+  default activity; week 7 measures with a CoreMark activity dump.

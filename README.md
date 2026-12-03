@@ -27,6 +27,7 @@ Unless a row says otherwise, results are for the system configuration: core,
 | Other configurations: no caches, no predictor, 64-byte caches, AXI stalls of 30-80 % | riscv-tests, directed and core-specific tests all pass in each |
 | Negative controls (injected bugs) | 18 of 18 caught (10 pipeline, 8 predictor/cache/bus) |
 | Performance (tests/perf/loop_sum.S) | CPI 1.61 without the predictor, 1.21 with it (25 % fewer cycles); the caches add about 1 % |
+| CoreMark (EEMBC, 2K performance run, 10 iterations, GCC 14.2 -O2; make coremark). Not a certified score: a simulation is far shorter than the 10 s CoreMark asks for | 2.62 CoreMark/MHz with 2 KB caches (2.23 without the predictor: the predictor adds 17 %); 1.83 with the 512-byte caches of the layout (1.56 without the predictor). List, matrix and state CRCs match CoreMark's reference values in every run |
 | Formal: riscv-formal on the core (make formal) | 57 of 57 checks pass (results/formal_report.txt): all 37 instructions, PC continuity, uniqueness, causality, illegal instruction, liveness, hang, both bus checks and cover at depth 20, and the register check at depth 15 (5 hours; at depth 20 it has not finished in 7 hours) |
 | Formal: memory system (make sva) | Proved for every reachable state: the AXI4-Lite master keeps the AXI rules and never reads while a store is in flight or buffered; the D-cache returns every load's program-order value; the I-cache keeps the FENCE.I contract (both caches at 4 lines and at 2 KB) |
 | Planted bugs against the proofs | 16 of 18 caught (results/formal_mutants.txt); the 2 survivors are outside the proofs on purpose (divider arithmetic, CSR values) and simulation catches them |
@@ -35,7 +36,7 @@ Unless a row says otherwise, results are for the system configuration: core,
 | Generic synthesis (sv2v + Yosys, no cell library) | Core: 35,956 cells, about 6,900 flip-flops. With caches: 116,221 cells, about 46,000 flip-flops (cache arrays in flip-flops) |
 | Place and route on sky130hd (OpenROAD-flow-scripts; make pnr), 512-byte caches | Closed at 10 ns (100 MHz), typical corner: setup slack +0.258 ns, hold +0.453 ns, 0 slew, capacitance and fanout violations; 45,675 cells, 1.86 mm^2 die; KLayout DRC 0 violations, LVS netlists match (docs/physical_design.md) |
 | Comparison on asap7 (predictive 7 nm, not manufacturable; make pnr PLATFORM=asap7) | Closed at 1 GHz, typical corner: setup slack +36.7 ps, hold +28.3 ps, 0 slew, capacitance and fanout violations; 13,530 um^2 of cells (1/63 of sky130hd), 0.034 mm^2 die, 1/28 of the energy per cycle at default activity |
-| Gate-level simulation of the routed netlist (make gl, make gl-compliance) | riscv-tests, directed and hw tests 75 of 75 pass (3 skipped by design); riscv-arch-test 63 of 63, signatures match Spike |
+| Gate-level simulation of the routed netlist (make gl, make gl-compliance, make gl-coremark) | riscv-tests, directed and hw tests 75 of 75 pass (3 skipped by design); riscv-arch-test 63 of 63, signatures match Spike; CoreMark passes its CRC checks with the same timed cycle count as the RTL (5,458,226 cycles, 1.83 CoreMark/MHz) |
 
 The three riscv-tests that do not pass test features this core leaves out on
 purpose: misaligned access in hardware (ma_data), PMP (pmpaddr) and debug
@@ -43,14 +44,14 @@ triggers (breakpoint). They still run and are reported as SKIP with the reason.
 
 On the riscv-tests and directed tests the predictor costs about 2 % instead
 (CPI 1.327 against 1.302, both without caches): they are full of two-iteration
-loops, which a bimodal predictor gets wrong on the way out. CoreMark will be
-the real measurement.
+loops, which a bimodal predictor gets wrong on the way out. On CoreMark it
+pays off: 2.23 to 2.62 CoreMark/MHz with 2 KB caches.
 
 ## Running
 
 From the repository root, in Linux or WSL:
 
-    bash scripts/fetch_deps.sh     # riscv-tests and ultraembedded riscv, pinned commits
+    bash scripts/fetch_deps.sh     # riscv-tests, ultraembedded riscv, CoreMark (pinned)
     bash scripts/install_tools.sh  # Spike, RISCOF, formal and UVM tools into ~/riscv-tools
     make all                       # lint, unit, isa, directed, hw
     make negctl                    # inject 18 bugs, check that each is caught
@@ -70,6 +71,8 @@ From the repository root, in Linux or WSL:
     make pnr PLATFORM=asap7        # the asap7 comparison
     make gl                        # gate-level simulation of the routed netlist
     make gl-compliance             # riscv-arch-test on the routed netlist
+    make coremark ICACHE=512 DCACHE=512   # CoreMark on the RTL (seconds)
+    make gl-coremark               # CoreMark on the routed netlist
 
 The tools go to ~/riscv-tools (about 300 MB, plus a few apt packages:
 device-tree-compiler, and what building Verilator needs). bash
