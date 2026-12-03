@@ -45,6 +45,82 @@ def section(text: str, name: str) -> str:
     return m.group(1) if m else ""
 
 
+def hierarchize_saif(saif):
+    """A netlist with a kept module (ORFS SYNTH_KEEP_MODULES) has a level of
+    hierarchy, which the gate-level simulation flattens into names with a '/'
+    (u_top.u_core/net6244, INSTANCE u_top.u_core/_23300_). OpenSTA rejects a
+    '/' in a SAIF name and, once it is escaped, still cannot match the name
+    to the net inside the hierarchical instance u_top.u_core. So rebuild the
+    hierarchy: every entry whose name has a '/' moves into nested INSTANCE
+    blocks named by the parts before the last '/'.
+
+    Verilator writes one SAIF entry per line: "(INSTANCE name", "(NET", a
+    net "(name (T0 ..) ..)" on one line, and ")" on its own line."""
+    class Node:
+        def __init__(self, name):
+            self.name, self.nets, self.kids = name, [], {}
+
+        def child(self, name):
+            if name not in self.kids:
+                self.kids[name] = Node(name)
+            return self.kids[name]
+
+    def split(name):             # a '/' (also an already escaped one) separates levels
+        return re.split(r"\\?/", name)
+
+    lines = open(saif).read().split("\n")
+    head, i = [], 0
+    while i < len(lines) and not lines[i].strip().startswith("(INSTANCE"):
+        head.append(lines[i])
+        i += 1
+    root = Node(None)
+    stack = [(root, 0)]          # (node, levels it added); levels > 1 for a/b names
+    in_net = False
+    for line in lines[i:]:
+        t = line.strip()
+        if t.startswith("(INSTANCE "):
+            parts = split(t[len("(INSTANCE "):].strip())
+            node = stack[-1][0]
+            for p in parts:
+                node = node.child(p)
+            stack.append((node, len(parts)))
+        elif t == "(NET":
+            in_net = True
+        elif t == ")":
+            if in_net:
+                in_net = False
+            elif len(stack) > 1:
+                stack.pop()
+        elif t.startswith("(") and in_net:
+            name, rest = t[1:].split(" ", 1)
+            parts = split(name)
+            node = stack[-1][0]
+            for p in parts[:-1]:
+                node = node.child(p)
+            node.nets.append(f"({parts[-1]} {rest}")
+        elif t:
+            head.append(line)    # anything else (closing the SAIFILE) is kept as is
+
+    out = [l for l in head if l.strip() != ")"]
+
+    def emit(node, depth):
+        ind = " " * depth
+        out.append(f"{ind}(INSTANCE {node.name}")
+        if node.nets:
+            out.append(f"{ind} (NET")
+            out.extend(f"{ind}  {n}" for n in node.nets)
+            out.append(f"{ind} )")
+        for k in node.kids.values():
+            emit(k, depth + 1)
+        out.append(f"{ind})")
+
+    for k in root.kids.values():
+        emit(k, 1)
+    out.append(")")
+    with open(saif, "w") as f:
+        f.write("\n".join(out) + "\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     for a in ("--sim", "--elf", "--work", "--pnr-dir", "--image", "--lib", "--design",
@@ -54,6 +130,8 @@ def main() -> int:
     ap.add_argument("--period-ns", type=float, required=True)
     ap.add_argument("--scope", default="tb_top/g_cached/dut")
     ap.add_argument("--max-cycles", type=int, default=50_000_000)
+    ap.add_argument("--skip-sim", action="store_true",
+                    help="reuse the SAIF and sim.log of an earlier run in --work")
     a = ap.parse_args()
 
     pnr = os.path.abspath(a.pnr_dir)
@@ -64,13 +142,15 @@ def main() -> int:
     saif = os.path.join(work, "coremark.saif")
 
     # 1. simulation
-    hexf = make_image(a.elf, work)
-    sim = subprocess.run([a.sim, f"+hex={hexf}", f"+tohost={tohost_address(a.elf)}",
-                          f"+max_cycles={a.max_cycles}", f"+dump_window={saif}"],
-                         capture_output=True, text=True)
-    with open(os.path.join(work, "sim.log"), "w") as f:
-        f.write(sim.stdout + sim.stderr)
-    m = re.search(r"DUMP WINDOW cycles=(\d+)", sim.stdout)
+    if not a.skip_sim:
+        hexf = make_image(a.elf, work)
+        sim = subprocess.run([a.sim, f"+hex={hexf}", f"+tohost={tohost_address(a.elf)}",
+                              f"+max_cycles={a.max_cycles}", f"+dump_window={saif}"],
+                             capture_output=True, text=True)
+        with open(os.path.join(work, "sim.log"), "w") as f:
+            f.write(sim.stdout + sim.stderr)
+        hierarchize_saif(saif)
+    m = re.search(r"DUMP WINDOW cycles=(\d+)", open(os.path.join(work, "sim.log")).read())
     if not m or not os.path.exists(saif):
         sys.exit(f"power_run.py: no activity window recorded (see {work}/sim.log)")
     window = int(m.group(1))

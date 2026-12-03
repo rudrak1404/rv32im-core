@@ -38,13 +38,44 @@ first.
 
 ## Results
 
-(filled in from the runs: results/power_*.txt, the ORFS reports)
+Power running CoreMark (switching activity of one iteration's timed part
+from gate-level simulation of the routed netlist, report_power at the
+typical corner with parasitics; make gl-power), at 10 ns:
 
-| Design | CoreMark power (mW) | Energy per iteration (uJ) | Clock tree (mW) | Cell area (um^2) | Setup slack at 10 ns | Clock-gating cells |
-| --- | --- | --- | --- | --- | --- | --- |
-| Baseline (week 6) | 151.84 | 828.4 | 66.18 | 852,922 | +0.258 ns | 0 |
-| Clock gating only | | | | | | |
-| Clock gating + operand isolation | | | | | | |
+| Layout | CoreMark power (mW) | Energy per iteration (uJ) | Flip-flops (mW) | Clock network incl. gates (mW) | Logic (mW) | Cell area (um^2) | Setup slack at 10 ns | Clock-gating cells |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Baseline (week 6) | 151.84 | 828.4 | 75.94 | 66.18 | 9.72 | 852,922 | +0.258 ns | 0 |
+| Everything gated (cg) | 111.00 | 605.6 | 6.57 | 95.30 | 9.13 | 880,660 | -0.247 ns (95 endpoints) | 11,475 |
+| Gating outside the core + operand isolation (lp) | 132.79 | 724.5 | 28.83 | 94.66 | 9.30 | 891,056 | -0.037 ns (1 endpoint) | 7,415 |
+
+Reading the cg row: gating removes nearly all of the flip-flops' clock-pin
+power (75.9 to 6.6 mW), but the clock network grows from 66.2 to 95.3 mW:
+it now includes the gates themselves. Synthesis inferred 233 of them;
+OpenROAD's clock-tree synthesis split them into 11,475 (cells named
+splitgate_*), each with its own internal power. The net saving is 27 %.
+It does not meet 10 ns, so it is a reference point, not the result.
+
+The lp row: leaving the core's own flip-flops ungated keeps 28.8 mW in the
+flip-flops, and the clock network is again about 95 mW. Where that comes
+from: OpenROAD's clock-tree synthesis "split 113 clock gates into 7,415
+copies, one per sink cluster" (CTS-0233 in the log): with sink clustering
+on, as ORFS sets it, every cluster of a few flip-flops gets its own copy of
+its gate, and every copy is clocked every cycle. So most of what gating
+saves at the flip-flops reappears in the gates. The next run (lp3) builds
+the clock tree without sink clustering, to keep one gate per group.
+
+Measuring the lp layout also needed a fix to the power flow: with rv_core
+kept as a module, the netlist has a level of hierarchy, and the gate-level
+simulation writes its nets as u_top.u_core/net6244. OpenSTA rejects a '/'
+in a SAIF name, and an escaped one does not match the net inside the
+instance u_top.u_core. scripts/power_run.py now rebuilds the hierarchy in
+the SAIF (nested INSTANCE blocks); on the baseline, which has none, the
+result is unchanged (151.842 mW, 2 pins unannotated), and on lp every pin
+but 2 is annotated.
+
+The gated netlist computes the same as the baseline: make gl (75 of 75, 3
+skipped by design) and make gl-coremark (the same 5,458,226 timed cycles)
+pass on it, with tb/gl_icg_sky130hd.v modelling the gates.
 
 ## Verification of the changed design
 

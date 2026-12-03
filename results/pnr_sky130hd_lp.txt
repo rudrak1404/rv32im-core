@@ -1,0 +1,9 @@
+sky130hd: clock period 10 ns, fmax 99.6 MHz (NOT CLOSED)
+  setup: worst slack -0.037 ns, total -0.037 ns, 1 violating endpoints
+  hold:  worst slack 0.404 ns, 0 violating endpoints
+  max slew / cap / fanout violations: 1 / 1 / 0
+  clock skew 0.380 ns
+  cell area 891,056 um^2 in a core of 1,595,950 um^2 (die 1,605,530 um^2); 16,877 flip-flops
+  detailed-route DRC errors: 0
+  power 123.2 mW (ORFS default activity, not a workload)
+  worst setup path: u_top.u_core/e_instr[22]$_DFFE_PN0P_ -> u_top.u_core/u_mul.p_hi_q[47]$_DFFE_PN0P_
