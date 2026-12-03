@@ -25,3 +25,13 @@ fi
 git -C third_party/ultraembedded_riscv fetch --quiet --depth 1 origin "$ULTRA_COMMIT"
 git -C third_party/ultraembedded_riscv checkout --quiet FETCH_HEAD
 echo "ultraembedded riscv at $ULTRA_COMMIT"
+
+# EEMBC CoreMark (workload for gate-level simulation and power measurement).
+# Sim runs are far shorter than the 10 s CoreMark needs for a valid score, so
+# results from it are reported as "not a certified CoreMark score".
+COREMARK_COMMIT=1f483d5b8316753a742cbf5590caf5bd0a4e4777
+if [ ! -d third_party/coremark/.git ]; then
+  git clone --quiet https://github.com/eembc/coremark.git third_party/coremark
+fi
+git -C third_party/coremark checkout --quiet "$COREMARK_COMMIT"
+echo "coremark at $COREMARK_COMMIT"
