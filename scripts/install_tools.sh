@@ -23,6 +23,14 @@
 #   cocotb-coverage         versions; riscv-dv's Python packages go there too
 #   riscv-dv                shallow clone of a pinned commit (pygen, the
 #                           Python instruction generator)
+#
+# Week-6 physical design (remove only these with: uninstall.sh week6):
+#
+#   docker.io               apt package (Docker engine in WSL)
+#   OpenROAD-flow-scripts   the official openroad/orfs image, pinned tag:
+#                           OpenROAD, Yosys, KLayout and the open PDKs
+#                           (sky130, asap7, ...). Docker keeps the image in
+#                           /var/lib/docker, outside $TOOLS.
 set -euo pipefail
 
 TOOLS="${TOOLS:-$HOME/riscv-tools}"
@@ -47,6 +55,10 @@ RISCV_DV_PIP=(pyvsc==0.9.1.10086043874 pyucis==0.1.3.7162246580
 # to build Verilator
 WEEK5_APT=(autoconf flex bison help2man libfl-dev zlib1g-dev)
 
+# week 6
+ORFS_IMAGE=openroad/orfs:26Q4-626-g58710a4b3
+WEEK6_APT=(docker.io)
+
 mkdir -p "$TOOLS/src"
 touch "$TOOLS/apt-installed.txt"
 
@@ -62,6 +74,9 @@ touch "$TOOLS/apt-installed.txt"
 #   bash uninstall.sh week5    only the week-5 testbench tools (Verilator,
 #                              cocotb/pyuvm venv, riscv-dv) and the packages
 #                              installed to build Verilator
+#   bash uninstall.sh week6    only the physical-design tools: the ORFS Docker
+#                              image and Docker itself (if this script
+#                              installed it)
 set -euo pipefail
 
 purge() {
@@ -71,18 +86,44 @@ purge() {
   fi
 }
 
-if [ "${1:-}" = week5 ]; then
-  pkgs=$(cat "$TOOLS/apt-week5.txt" 2>/dev/null || true)
+# remove a group's packages and forget them in the full list
+purge_group() {
+  local list="$TOOLS/apt-$1.txt"
+  local pkgs
+  pkgs=$(cat "$list" 2>/dev/null || true)
   purge "$pkgs"
   if [ -n "$pkgs" ]; then
-    grep -vxF -f "$TOOLS/apt-week5.txt" "$TOOLS/apt-installed.txt" > "$TOOLS/apt.tmp" || true
+    grep -vxF -f "$list" "$TOOLS/apt-installed.txt" > "$TOOLS/apt.tmp" || true
     mv "$TOOLS/apt.tmp" "$TOOLS/apt-installed.txt"
   fi
-  rm -rf "$TOOLS/verilator" "$TOOLS/verif-venv" "$TOOLS/riscv-dv" "$TOOLS/apt-week5.txt"
+  rm -f "$list"
+}
+
+remove_week6() {
+  if [ -f "$TOOLS/orfs-image.txt" ] && command -v docker > /dev/null; then
+    for img in $(cat "$TOOLS/orfs-image.txt"); do sudo docker rmi -f "$img" || true; done
+  fi
+  rm -f "$TOOLS/orfs-image.txt"
+  if grep -qx docker.io "$TOOLS/apt-week6.txt" 2>/dev/null; then
+    purge_group week6
+    # Docker was installed by install_tools.sh, so its data is ours too
+    sudo rm -rf /var/lib/docker /var/lib/containerd
+  fi
+}
+
+if [ "${1:-}" = week5 ]; then
+  purge_group week5
+  rm -rf "$TOOLS/verilator" "$TOOLS/verif-venv" "$TOOLS/riscv-dv"
   echo "Removed the week-5 tools from $TOOLS; the rest is still there."
   exit 0
 fi
+if [ "${1:-}" = week6 ]; then
+  remove_week6
+  echo "Removed the week-6 tools (ORFS image, Docker if installed here); the rest is still there."
+  exit 0
+fi
 
+remove_week6
 purge "$(cat "$TOOLS/apt-installed.txt" 2>/dev/null || true)"
 rm -rf "$TOOLS"
 echo "Removed $TOOLS. (The WSL disk file does not shrink by itself; compact it to reclaim the space on C:.)"
@@ -285,7 +326,32 @@ PY
 fi
 echo "riscv-dv: $RISCV_DV_COMMIT"
 
+# ================================================================ week 6
+missing=()
+for p in "${WEEK6_APT[@]}"; do dpkg -s "$p" > /dev/null 2>&1 || missing+=("$p"); done
+if [ ${#missing[@]} -gt 0 ]; then
+  echo "apt: installing ${missing[*]} (Docker, for the ORFS image)"
+  before=$(installed)
+  sudo apt-get install -y --no-install-recommends "${missing[@]}"
+  comm -13 <(echo "$before") <(installed) | tee -a "$TOOLS/apt-week6.txt" >> "$TOOLS/apt-installed.txt"
+fi
+sudo systemctl enable --now docker > /dev/null 2>&1 || sudo service docker start
+if ! sudo docker image inspect "$ORFS_IMAGE" > /dev/null 2>&1; then
+  sudo docker pull -q "$ORFS_IMAGE"
+fi
+# The image has no KLayout, which ORFS uses to merge the final GDS and for
+# the DRC and LVS decks: a local image adds it (Ubuntu's package, the image
+# runs Ubuntu 26.04 too). make pnr uses this one.
+RV_IMAGE="rv32im-orfs:${ORFS_IMAGE##*:}"
+if ! sudo docker image inspect "$RV_IMAGE" > /dev/null 2>&1; then
+  printf 'FROM %s\nRUN apt-get update -q && apt-get install -y -q --no-install-recommends klayout && rm -rf /var/lib/apt/lists/*\n' \
+    "$ORFS_IMAGE" | sudo docker build -q -t "$RV_IMAGE" - > /dev/null
+fi
+printf '%s\n%s\n' "$RV_IMAGE" "$ORFS_IMAGE" > "$TOOLS/orfs-image.txt"
+echo "ORFS: $ORFS_IMAGE + KLayout $(sudo docker run --rm "$RV_IMAGE" klayout -v 2>/dev/null | awk '{print $2}') as $RV_IMAGE"
+
 echo
 echo "Installed in $TOOLS ($(du -sh "$TOOLS" | cut -f1))."
 echo "Remove everything with: bash $TOOLS/uninstall.sh"
 echo "Remove only the week-5 tools with: bash $TOOLS/uninstall.sh week5"
+echo "Remove only the week-6 tools with: bash $TOOLS/uninstall.sh week6"

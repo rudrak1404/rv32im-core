@@ -38,6 +38,13 @@
 //   +axi_stall=<0..100>  CACHED only: percent chance that the slave holds
 //                        back each ready or valid in a cycle (default 0)
 //   +axi_seed=<n>        seed for those stalls (default 1)
+//
+// Gate-level simulation (-DGATE_LEVEL, CACHED=1 only): the DUT is rv_chip,
+// the netlist from place and route, which has no RVFI port. The test ends
+// when a nonzero value is written to tohost over AXI, console characters
+// come from the bus, and the per-instruction RVFI checks and the trace are
+// off (RVFI is tied to zero); the tests' own pass/fail codes and the
+// signatures still decide.
 
 `timescale 1ns/1ps
 
@@ -84,6 +91,7 @@ module tb_top #(
 
   logic [31:0] tohost_addr;
   bit          bus_tohost;          // CACHED: a nonzero tohost store reached RAM
+  logic [31:0] bus_exit_value;      //   the value written
   logic [31:0] scratch;             // the scratch register
 
   if (CACHED != 0) begin : g_cached
@@ -95,6 +103,21 @@ module tb_top #(
     logic [2:0]  awprot, arprot;
     logic [1:0]  bresp, rresp;
 
+`ifdef GATE_LEVEL
+    // the place-and-route netlist (512-byte caches, predictor on, no RVFI)
+    rv_chip dut (
+      .clk (clk), .rst_n (rst_n),
+      .m_awvalid (awvalid), .m_awready (awready), .m_awaddr (awaddr), .m_awprot (awprot),
+      .m_wvalid  (wvalid),  .m_wready  (wready),  .m_wdata  (wdata),  .m_wstrb  (wstrb),
+      .m_bvalid  (bvalid),  .m_bready  (bready),  .m_bresp  (bresp),
+      .m_arvalid (arvalid), .m_arready (arready), .m_araddr (araddr), .m_arprot (arprot),
+      .m_rvalid  (rvalid),  .m_rready  (rready),  .m_rdata  (rdata),  .m_rresp  (rresp)
+    );
+    assign {rvfi_valid, rvfi_trap, rvfi_halt, rvfi_intr, rvfi_order, rvfi_insn,
+            rvfi_rs1_rdata, rvfi_rs2_rdata, rvfi_rd_wdata, rvfi_pc_rdata, rvfi_pc_wdata,
+            rvfi_mem_addr, rvfi_mem_rdata, rvfi_mem_wdata, rvfi_rs1_addr, rvfi_rs2_addr,
+            rvfi_rd_addr, rvfi_mem_rmask, rvfi_mem_wmask, rvfi_mode, rvfi_ixl} = '0;
+`else
     rv_top #(.RESET_PC(BASE), .BPRED(BPRED != 0),
              .ICACHE_BYTES(ICACHE_BYTES), .DCACHE_BYTES(DCACHE_BYTES)) dut (
       .clk (clk), .rst_n (rst_n),
@@ -114,6 +137,7 @@ module tb_top #(
       .rvfi_mem_wmask (rvfi_mem_wmask), .rvfi_mem_rdata (rvfi_mem_rdata),
       .rvfi_mem_wdata (rvfi_mem_wdata)
     );
+`endif
 
     // ---------------------------------------------------------------- AXI slave
     // One read and one write at a time (all the master ever issues). Each
@@ -207,7 +231,13 @@ module tb_top #(
         if (aw_got && w_got && !bvalid && !hold(4)) begin
           if (in_ram(aw_addr)) mem[aw_idx] <= merge(mem[aw_idx], w_data, w_strb);
           if (aw_addr == SCRATCH) scratch <= merge(scratch, w_data, w_strb);
-          if (aw_addr == {tohost_addr[31:2], 2'b00} && w_data != 32'd0) bus_tohost <= 1'b1;
+          if (aw_addr == {tohost_addr[31:2], 2'b00} && w_data != 32'd0) begin
+            bus_tohost     <= 1'b1;
+            bus_exit_value <= w_data;
+          end
+`ifdef GATE_LEVEL
+          if (aw_addr == CONSOLE && w_strb[0]) $write("%c", w_data[7:0]);
+`endif
           bvalid <= 1'b1;
           bresp  <= (in_ram(aw_addr) || aw_addr == CONSOLE || aw_addr == SCRATCH) ? 2'b00 : 2'b11;
           aw_got <= 1'b0;
@@ -247,6 +277,9 @@ module tb_top #(
     /* verilator lint_on UNUSEDSIGNAL */
 
   end else begin : g_tcm
+`ifdef GATE_LEVEL
+    initial $fatal(1, "tb_top: GATE_LEVEL needs CACHED=1 (the netlist is the cached system)");
+`endif
     // ---------------------------------------------------------------- DUT
     logic [31:0] imem_addr, imem_rdata;
     logic        dmem_req, dmem_we, fence_i;
@@ -395,6 +428,15 @@ module tb_top #(
         end_cycles  <= cycles + 1;
         end_retired <= retired + 1;
       end
+`ifdef GATE_LEVEL
+      // no RVFI: the exit is the tohost write on the bus (instret unknown)
+      if (bus_tohost && !exit_seen) begin
+        exit_seen   <= 1'b1;
+        exit_value  <= bus_exit_value;
+        end_cycles  <= cycles;
+        end_retired <= 0;
+      end
+`endif
       if (exit_seen && bus_tohost) finish_run(exit_value == 32'd1, exit_value >> 1);
     end
   end

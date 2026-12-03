@@ -1,8 +1,9 @@
 # Verification plan
 
-Eight layers, each catching bugs the one before it misses. Layer 8 tests the
-testbench itself. Status as of 2026-12-02 (week 5), for the system
-configuration (core + caches + AXI4-Lite, predictor on) unless stated.
+Nine layers, each catching bugs the one before it misses. Layer 8 tests the
+testbench itself; layer 9 checks the layout's netlist. Status as of 2026-12-03
+(week 6), for the system configuration (core + caches + AXI4-Lite, predictor
+on) unless stated.
 
 | # | Layer | Command | Status |
 | --- | --- | --- | --- |
@@ -14,6 +15,7 @@ configuration (core + caches + AXI4-Lite, predictor on) unless stated.
 | 6 | UVM and coverage | make uvm | Done on free tools (pyuvm, cocotb, Verilator): 419 of 422 programs pass, 182,242 instructions compared with Spike, 0 failures (3 known by design); functional coverage 100 % of 756 bins, 2 waived |
 | 7 | Formal | make formal, make sva, make equiv | riscv-formal: 57 of 57 checks pass, 56 at depth 20 and reg at depth 15. Memory system: AXI master, D-cache and I-cache proved for every reachable state. Equivalence with ultraembedded's riscv_core: 10 of 10 template miters pass, 10 of 10 negative controls fail |
 | 8 | Mutation testing | make negctl, scripts/formal_mutants.py, make mutation | 18 of 18 hand-made mutants killed by simulation; 16 of 18 by the proofs (the 2 survivors are outside the proofs on purpose). Scripted campaign: 89 of 100 random single-operator mutants killed; the 11 survivors are all analysed (6 equivalent, 4 performance only, 1 not observable) |
+| 9 | Gate-level simulation | make gl, make gl-compliance | Done on the routed sky130hd netlist (512-byte caches): riscv-tests, directed and hw tests 75 of 75 (3 skips by design); riscv-arch-test 63 of 63, signatures match Spike. LVS ties this netlist to the GDS (docs/physical_design.md) |
 
 ## Layer 1: unit tests
 
@@ -451,6 +453,22 @@ run left 17 survivors; analysing them found four real gaps, each closed:
   mstatus.S (MIE/MPIE through traps and MRET, also in lockstep).
 - a write to one performance counter writing all four: hpm.S read back only
   the written counter. It now checks that the others keep their values.
+
+## Layer 9: gate-level simulation (make gl, make gl-compliance)
+
+The routed netlist from place and route (6_final.v, the one LVS matches
+against the GDS) runs in tb/tb_top.sv built with -DGATE_LEVEL: rv_chip in
+place of rv_top, every sky130hd cell as a zero-delay functional model that
+Yosys writes from the Liberty file. Timing is signed off by static timing
+analysis, not here; this layer checks that synthesis, buffering, clock-tree
+insertion and the repair steps kept the function.
+
+- The netlist has no RVFI port, so the testbench takes the end of a test from
+  the tohost write on the AXI bus and console output from bus writes. The
+  RVFI-based checks (shadow register file, lockstep) do not run.
+- make gl refuses a netlist with clock-gating cells (the one cell family
+  without a Liberty function); this one has none.
+- The synthesis netlist passed the same 75 before place and route.
 
 ## Coverage waivers (so far)
 

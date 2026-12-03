@@ -57,7 +57,7 @@ RT_ENV := -I$(RT)/env/p -I$(RT)/isa/macros/scalar -T$(RT)/env/p/link.ld
 PY := python3
 
 .PHONY: all lint unit sim isa directed hw perf negctl check-spike lockstep random compliance formal sva \
-        check-venv riscvdv uvm mutation equiv synth-smoke clean
+        check-venv riscvdv uvm mutation equiv synth-smoke pnr gl gl-compliance clean
 
 all: lint unit isa directed hw
 
@@ -398,6 +398,69 @@ synth-smoke:
 	yosys -q -l $(BUILD)/syn/smoke_$(SYNTH_TOP).log -p \
 	  "read_verilog $(BUILD)/syn/rtl.v; synth -top $(SYNTH_TOP) -flatten; stat" > /dev/null
 	@grep -E "Number of cells|Number of wire bits" $(BUILD)/syn/smoke_$(SYNTH_TOP).log | tail -2
+
+# ----------------------------------------------------------------------------
+# Physical design with OpenROAD-flow-scripts (the openroad/orfs Docker image,
+# scripts/install_tools.sh). The top is pnr/rv_chip.sv: rv_top with 512-byte
+# caches and only clock, reset and the AXI port. pnr/<PLATFORM>/ holds the
+# ORFS config and the SDC; everything runs in $(BUILD)/pnr/<PLATFORM>
+# (/work in the container). PNR_TARGET picks an ORFS step (synth, floorplan,
+# place, cts, route, finish); empty runs the whole flow.
+PLATFORM   ?= sky130hd
+PNR_TARGET ?=
+PNR_DIR    := $(BUILD)/pnr
+ORFS_IMAGE ?= $(shell head -1 $(HOME)/riscv-tools/orfs-image.txt 2>/dev/null)
+
+pnr:
+	@test -n "$(ORFS_IMAGE)" || { echo "ORFS image not installed: run scripts/install_tools.sh"; exit 1; }
+	@mkdir -p $(PNR_DIR)/src $(PNR_DIR)/$(PLATFORM)
+	@# inputs are replaced only when they change: ORFS reruns every step whose
+	@# inputs are newer than its results
+	sv2v -DSYNTHESIS $(RTL_FILES) pnr/rv_chip.sv > $(PNR_DIR)/src/rv_chip.v.new
+	cmp -s $(PNR_DIR)/src/rv_chip.v.new $(PNR_DIR)/src/rv_chip.v && rm $(PNR_DIR)/src/rv_chip.v.new \
+	  || mv $(PNR_DIR)/src/rv_chip.v.new $(PNR_DIR)/src/rv_chip.v
+	cp -p pnr/$(PLATFORM)/config.mk pnr/$(PLATFORM)/constraint.sdc $(PNR_DIR)/$(PLATFORM)/
+	set -o pipefail; sudo docker run --rm -u $$(id -u):$$(id -g) -e HOME=/tmp \
+	  -v $(PNR_DIR):/work $(ORFS_IMAGE) bash -c "source ./env.sh > /dev/null && \
+	  make -C flow DESIGN_CONFIG=/work/$(PLATFORM)/config.mk WORK_HOME=/work/$(PLATFORM) $(PNR_TARGET)" \
+	  2>&1 | tee $(PNR_DIR)/$(PLATFORM)/flow$(if $(PNR_TARGET),_$(PNR_TARGET)).log
+
+# Gate-level simulation of the place-and-route netlist: tb_top with
+# -DGATE_LEVEL around rv_chip, the standard cells as functional models that
+# Yosys writes from the Liberty file (zero delay: timing is the STA's job).
+# GL_NETLIST may point at another netlist, e.g. the synthesis one.
+GL_LIB     := sky130_fd_sc_hd__tt_025C_1v80.lib
+GL_DIR     := $(PNR_DIR)/gl
+GL_CELLS   := $(GL_DIR)/$(PLATFORM)_cells.v
+GL_NETLIST ?= $(PNR_DIR)/$(PLATFORM)/results/$(PLATFORM)/rv32im/base/6_final.v
+GL_SIM     := $(GL_DIR)/sim-$(PLATFORM)-$(basename $(notdir $(GL_NETLIST)))/Vtb_top
+
+$(GL_CELLS):
+	@mkdir -p $(GL_DIR)
+	sudo docker run --rm -u $$(id -u):$$(id -g) -v $(PNR_DIR):/work $(ORFS_IMAGE) bash -c \
+	  "source ./env.sh > /dev/null && yosys -q -l /work/gl/cells.log -p 'read_liberty \
+	  -ignore_miss_func flow/platforms/$(PLATFORM)/lib/$(GL_LIB); write_verilog -noattr \
+	  /work/gl/$(PLATFORM)_cells.v'"
+
+$(GL_SIM): $(GL_CELLS) $(GL_NETLIST) tb/tb_top.sv
+	@! grep -qE "sky130_fd_sc_hd__s?dlclkp" $(GL_NETLIST) || \
+	  { echo "the netlist uses clock-gating cells, which have no functional model"; exit 1; }
+	@mkdir -p $(dir $@)
+	$(VERILATOR) --binary -O2 -j 0 --timing -Wno-fatal -Wno-lint -Wno-style -DGATE_LEVEL \
+	  --top-module tb_top -Mdir $(dir $@) $(GL_CELLS) $(GL_NETLIST) tb/tb_top.sv -o Vtb_top \
+	  > $(dir $@)build.log 2>&1 || (tail -20 $(dir $@)build.log; exit 1)
+
+gl: $(GL_SIM) $(ISA_ELFS) $(DIRECTED_ELFS) $(HW_ELFS)
+	@mkdir -p $(RESULTS)
+	$(PY) scripts/run_tests.py --sim $(GL_SIM) --work $(GL_DIR)/run $(SIM_OPTS) \
+	  --report $(RESULTS)/gl_report.txt $(ISA_SKIPS) $(ISA_ELFS) $(DIRECTED_ELFS) $(HW_ELFS)
+
+# riscv-arch-test through RISCOF on the gate-level netlist (signatures against Spike)
+gl-compliance: $(GL_SIM)
+	$(MAKE) --no-print-directory compliance SIM=$(GL_SIM) RF_WORK=$(GL_DIR)/riscof \
+	  RESULTS=$(GL_DIR)/results
+	@mkdir -p $(RESULTS)
+	cp $(GL_DIR)/results/compliance_report.txt $(RESULTS)/gl_compliance_report.txt
 
 clean:
 	rm -rf $(BUILD)

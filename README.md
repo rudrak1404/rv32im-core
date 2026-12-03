@@ -6,7 +6,7 @@ mode only, with full forwarding, precise exceptions, a branch predictor
 performance counters and an RVFI retire port. The specification is in
 docs/spec.md and the verification plan in docs/verification_plan.md.
 
-## Status (2026-12-02)
+## Status (2026-12-03)
 
 Unless a row says otherwise, results are for the system configuration: core,
 2 KB I-cache, 2 KB D-cache and AXI4-Lite, with the branch predictor on.
@@ -33,7 +33,9 @@ Unless a row says otherwise, results are for the system configuration: core,
 | Equivalence with ultraembedded's riscv_core (make equiv) | 10 of 10 template miters pass: ALU, branches, loads/stores, jumps, MUL/DIV with corner operands, register file, forwarding, x0, for every value of their symbolic inputs; all 10 negative controls fail as they must |
 | Scripted mutation campaign (make mutation) | 89 of 100 random single-operator mutants killed; all 11 survivors analysed: 6 equivalent, 4 performance only (predictor), 1 not observable (results/mutation_report.txt) |
 | Generic synthesis (sv2v + Yosys, no cell library) | Core: 35,956 cells, about 6,900 flip-flops. With caches: 116,221 cells, about 46,000 flip-flops (cache arrays in flip-flops) |
-| Place and route, timing, power | Waiting for OpenROAD-flow-scripts |
+| Place and route on sky130hd (OpenROAD-flow-scripts; make pnr), 512-byte caches | Closed at 10 ns (100 MHz), typical corner: setup slack +0.258 ns, hold +0.453 ns, 0 slew, capacitance and fanout violations; 45,675 cells, 1.86 mm^2 die; KLayout DRC 0 violations, LVS netlists match (docs/physical_design.md) |
+| Comparison on asap7 (predictive 7 nm, not manufacturable; make pnr PLATFORM=asap7) | Closed at 1 GHz, typical corner: setup slack +36.7 ps, hold +28.3 ps, 0 slew, capacitance and fanout violations; 13,530 um^2 of cells (1/63 of sky130hd), 0.034 mm^2 die, 1/28 of the energy per cycle at default activity |
+| Gate-level simulation of the routed netlist (make gl, make gl-compliance) | riscv-tests, directed and hw tests 75 of 75 pass (3 skipped by design); riscv-arch-test 63 of 63, signatures match Spike |
 
 The three riscv-tests that do not pass test features this core leaves out on
 purpose: misaligned access in hardware (ma_data), PMP (pmpaddr) and debug
@@ -63,12 +65,21 @@ From the repository root, in Linux or WSL:
     make uvm                       # UVM testbench + functional coverage (about 4 min)
     make mutation MUTANTS=100      # scripted mutation campaign (about an hour)
     make equiv                     # equivalence miters against ultraembedded
+    make pnr                       # place and route on sky130hd (about an hour)
+    make pnr PNR_TARGET=drc        # KLayout DRC on the final GDS (also lvs)
+    make pnr PLATFORM=asap7        # the asap7 comparison
+    make gl                        # gate-level simulation of the routed netlist
+    make gl-compliance             # riscv-arch-test on the routed netlist
 
 The tools go to ~/riscv-tools (about 300 MB, plus a few apt packages:
 device-tree-compiler, and what building Verilator needs). bash
 ~/riscv-tools/uninstall.sh removes all of it; bash ~/riscv-tools/uninstall.sh
 week5 removes only the UVM tools (Verilator 5.046, the Python environment,
-riscv-dv) and the packages installed to build them.
+riscv-dv) and the packages installed to build them; bash
+~/riscv-tools/uninstall.sh week6 removes only the physical-design tools (the
+ORFS Docker images, about 7 GB, and Docker itself if the script installed it).
+Place and route needs Docker and about 11 GB of memory for detailed routing
+and DRC; run one flow at a time.
 
 make formal FORMAL_CHECKS="insn_add_ch0 reg_ch0" runs only the named checks.
 The four divide checks take 30 to 60 minutes each, PC continuity and the
@@ -102,18 +113,18 @@ with Spike.
 ## Tools
 
 Installed and used: Verilator 5.032, riscv64-unknown-elf-gcc 14.2 (rv32im
-multilib), Python 3, sv2v 0.0.13, Yosys 0.52 (with ABC), Icarus Verilog 12
-(for gate-level simulation later), and in ~/riscv-tools: Spike (commit
+multilib), Python 3, sv2v 0.0.13, Yosys 0.52 (with ABC), Icarus Verilog 12,
+and in ~/riscv-tools: Spike (commit
 7df94dc), RISCOF 1.25.3, riscv-arch-test 3.10.0, SymbiYosys 0.52, yices 2.8.0,
 riscv-formal (commit c992aa6), Verilator 5.046 for cocotb, cocotb 2.1, pyuvm
 5.0, cocotb-coverage 2.0 and riscv-dv (commit f557b89, pygen, with the
 patches listed in scripts/install_tools.sh).
 
-Still needed for the next steps:
-
-| Tool | For |
-| --- | --- |
-| OpenROAD-flow-scripts | place and route, timing, power |
+Physical design runs in Docker: OpenROAD-flow-scripts from its official image
+(openroad/orfs:26Q4-626-g58710a4b3: OpenROAD, Yosys 0.68, the sky130hd and
+asap7 platforms) with KLayout 0.30 added for GDS, DRC and LVS. Gate-level
+simulation uses Verilator 5.032 with cell models that Yosys writes from the
+sky130hd Liberty file.
 
 ## Layout
 
@@ -125,11 +136,12 @@ Still needed for the next steps:
     tests/directed/  directed tests (assembly), also run in lockstep with Spike
     tests/hw/        tests of core-specific features (not on Spike)
     tests/perf/      performance workloads
+    pnr/             physical-design top (rv_chip.sv), ORFS config and constraints per platform
     scripts/         test runners, lockstep, negative controls, setup
     verif/riscof/    RISCOF plugins (this core and Spike)
     verif/formal/    riscv-formal wrapper and checks; sva/ memory-system proofs
     verif/uvm/       pyuvm testbench (uvm_top.sv, rv_uvm/: agents, scoreboard, coverage)
     verif/riscv-dv/  riscv-dv core setting and testlist for this core
     verif/equiv/     equivalence miter templates (this core vs ultraembedded)
-    docs/            spec, verification plan, bug log, timing log
+    docs/            spec, verification plan, physical design, bug log, timing log
     results/         reports from the last run

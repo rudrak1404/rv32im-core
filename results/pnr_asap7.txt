@@ -1,0 +1,9 @@
+asap7: clock period 1000 ps, fmax 1038.1 MHz (meets every check)
+  setup: worst slack 36.740 ps, total 0.000 ps, 0 violating endpoints
+  hold:  worst slack 28.302 ps, 0 violating endpoints
+  max slew / cap / fanout violations: 0 / 0 / 0
+  clock skew 28.273 ps
+  cell area 13,530 um^2 in a core of 32,647 um^2 (die 34,156 um^2); 16,877 flip-flops
+  detailed-route DRC errors: 0
+  power 50.5 mW (ORFS default activity, not a workload)
+  worst setup path: u_top.u_core.e_instr[23]$_DFFE_PN0P_ -> u_top.u_core.g_bpred.u_bpred.btb_tag[53][16]$_DFFE_PP_
