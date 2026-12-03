@@ -21,7 +21,11 @@
 #   make mutation    scripted mutation campaign (MUTANTS single-operator bugs)
 #   make equiv       equivalence miters against ultraembedded's riscv_core
 #   make synth-smoke sv2v + Yosys generic synthesis: cell count only
-#   make all         lint + unit + isa + directed + hw
+#   make pnr         place and route with OpenROAD-flow-scripts (Docker)
+#   make gl          gate-level simulation of the routed netlist
+#   make all         lint + unit + isa + directed + hw + coremark, then the
+#                    headline numbers of every report in results/
+#   make summary     only the headline numbers (scripts/summary.py)
 #
 # Configuration (make <target> VAR=value):
 #   CACHED=1          core + I-cache + D-cache + AXI4-Lite master (default);
@@ -31,8 +35,6 @@
 #   DCACHE=2048       e.g. 64 for 4-line caches that evict all the time
 #   SIMARGS=...       extra simulator plusargs, e.g. SIMARGS=+axi_stall=30
 #   RESULTS=results   directory for the reports
-#
-# Not yet available (tools not installed): make pnr (ORFS).
 
 SHELL := /bin/bash
 
@@ -60,9 +62,15 @@ RT_ENV := -I$(RT)/env/p -I$(RT)/isa/macros/scalar -T$(RT)/env/p/link.ld
 PY := python3
 
 .PHONY: all lint unit sim isa directed hw perf coremark negctl check-spike lockstep random compliance formal sva \
-        check-venv riscvdv uvm mutation equiv synth-smoke pnr gl gl-coremark gl-power gl-compliance clean
+        check-venv riscvdv uvm mutation equiv synth-smoke pnr gl gl-coremark gl-power gl-compliance clean \
+        summary
 
-all: lint unit isa directed hw
+# CoreMark needs scripts/fetch_deps.sh to have fetched it (as do the tests).
+all: lint unit isa directed hw coremark
+	@$(PY) scripts/summary.py --results $(RESULTS)
+
+summary:
+	@$(PY) scripts/summary.py --results $(RESULTS)
 
 # ----------------------------------------------------------------------------
 lint:

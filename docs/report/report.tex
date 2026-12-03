@@ -1,0 +1,574 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs,tabularx,array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\input{glyphtounicode}
+\pdfgentounicode=1
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\um}{\,$\mu$m}
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+\title{RV32IM: a verified five-stage RISC-V core,\\from RTL to a low-power sky130 layout}
+\author{Rudra Khokhani\\\small\url{https://github.com/rudrak1404/rv32im-core}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+This report describes an in-order, five-stage RV32IM core with Zicsr and
+Zifencei, written in SystemVerilog, with a branch predictor, instruction and
+data caches and an AXI4-Lite master port, taken from specification to a routed
+layout in the SkyWater 130\,nm open PDK. The core passes riscv-tests and
+riscv-arch-test, matches the Spike reference simulator instruction by
+instruction on 1,000 random programs under random bus stalls, passes 57
+riscv-formal checks, unbounded proofs of its memory system and equivalence
+miters against an independent core, and its tests kill every sampled mutant
+that changes what a program can observe. The layout closes at 100\,MHz with 0 DRC violations and
+matching LVS, and its gate-level netlist runs CoreMark cycle for cycle like
+the RTL. Power measured from CoreMark's own switching activity showed that
+94\,\% of the power was the clock; clock gating, multiplier operand isolation
+and a clock tree built without sink clustering cut it from 151.8\,mW to
+64.7\,mW (57\,\%) at the same frequency and cycle count. Every number in this
+report comes from a logged run in the repository and can be reproduced with
+the make target named next to it.
+\end{abstract}
+
+\section{Results at a glance}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{5.2cm}L@{}}
+\toprule
+What & Result \\
+\midrule
+ISA compliance & riscv-tests 63 of 66 (3 need features left out by design); riscv-arch-test 63 of 63 through RISCOF, signatures equal to Spike's \\
+Spike lockstep & 74 of 75 programs match per instruction (1 known spec difference); 1,000 of 1,000 random programs, 409,709 instructions, 0 mismatches, AXI slave stalling 40\,\% of the time \\
+UVM and coverage & pyuvm testbench: 419 of 422 programs, 182,442 instructions against Spike, 0 failures; 100\,\% of 756 functional coverage bins \\
+Formal & riscv-formal 57 of 57 checks; unbounded proofs of the AXI master, D-cache and I-cache; 10 of 10 equivalence miters against ultraembedded's riscv\_core \\
+Testing the tests & 18 of 18 hand-made bugs caught; 93 of 100 random mutants killed, every survivor shown to be equivalent or performance-only \\
+Performance & 2.62 CoreMark/MHz with 2\,KB caches, 1.83 with the 512-byte caches of the layout (simulation, not a certified score) \\
+Layout, sky130hd & 100\,MHz at the typical corner, setup slack +0.258\,ns, hold +0.453\,ns; 1.86\,mm$^2$; KLayout DRC 0, LVS match \\
+Gate-level netlist & 75 of 75 tests, riscv-arch-test 63 of 63, CoreMark with the RTL's exact cycle count \\
+Power, running CoreMark & 151.8\,mW baseline; 64.65\,mW low-power layout (57\,\% less), timing met \\
+\bottomrule
+\end{tabularx}
+\caption{Headline results. Section~\ref{sec:repro} lists the command for each.}
+\end{table}
+
+\section{Microarchitecture}
+
+\subsection{Pipeline}
+
+The core is single-issue and in order, machine mode only, with the classic
+five stages (Figure~\ref{fig:pipe}). MEM is the commit point: exceptions,
+CSR writes and MRET take effect there, so every exception is precise.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  st/.style={draw,thick,minimum width=2.1cm,minimum height=1.0cm,align=center,font=\small},
+  blk/.style={draw,minimum width=2.1cm,minimum height=0.75cm,align=center,font=\footnotesize,fill=gray!10},
+  ar/.style={-{Stealth[length=2mm]},thick},
+  fw/.style={-{Stealth[length=2mm]},densely dashed}]
+\node[st] (if) {IF\\\scriptsize PC, predict};
+\node[st,right=0.55cm of if] (id) {ID\\\scriptsize decode, regs};
+\node[st,right=0.55cm of id] (ex) {EX\\\scriptsize ALU, branch, mul 1};
+\node[st,right=0.55cm of ex] (mem) {MEM\\\scriptsize commit, mul 2};
+\node[st,right=0.55cm of mem] (wb) {WB\\\scriptsize write, retire};
+\foreach \a/\b in {if/id,id/ex,ex/mem,mem/wb} \draw[ar] (\a) -- (\b);
+\node[blk,above=0.55cm of if] (bp) {BTB 64 +\\BHT 256};
+\node[blk,below=0.75cm of if] (ic) {I-cache};
+\node[blk,below=0.75cm of ex] (dc) {D-cache +\\write buffer};
+\node[blk,below=0.6cm of $(ic)!0.5!(dc)$] (axi) {AXI4-Lite master};
+\node[blk,above=0.55cm of ex] (div) {divider\\(32 cycles)};
+\draw[ar] (bp) -- (if); \draw[ar] (if) -- (ic); \draw[ar] (ex) -- (dc);
+\draw[ar] (ic) |- (axi); \draw[ar] (dc) |- (axi);
+\draw[ar] (div) -- (ex);
+\draw[fw] (mem.north) to[bend right=35] node[above,font=\scriptsize]{forward} (ex.north east);
+\draw[fw] (wb.north) to[bend right=40] (ex.north);
+\draw[fw] (ex.north west) to[bend right=25] node[above,font=\scriptsize]{redirect} (if.north east);
+\end{tikzpicture}
+\caption{Pipeline and memory system (rv\_top). Dashed: forwarding into EX and the redirect when EX finds a wrong prediction.}
+\label{fig:pipe}
+\end{figure}
+
+Hazards are handled as follows:
+\begin{itemize}
+\item Forwarding from EX/MEM and MEM/WB into EX, the newer value first; the
+register file is write-first, so a read in ID sees the value written in WB.
+\item Loads, multiplies and CSR reads produce their value at the end of MEM;
+an instruction that uses one directly behind it stalls one cycle.
+\item The multiplier is a two-stage pipeline (33$\times$17 partial products in
+EX, sum in MEM) that accepts one multiply per cycle. The divider is radix-2
+restoring with a fixed latency and holds EX until it is done.
+\item Branches resolve in EX against the next PC predicted in IF; a
+misprediction costs two cycles. While EX waits, its operand registers are
+refreshed from the forwarding network so values retiring during the wait
+are not lost.
+\end{itemize}
+
+\subsection{Branch prediction}
+
+A 64-entry direct-mapped BTB and 256 two-bit counters, looked up in IF and
+updated in EX. EX compares the real next PC with the predicted one for every
+instruction, so a wrong prediction, including a stale BTB entry or a JALR to a
+new target, costs only cycles. On a loop-heavy kernel the predictor takes the
+CPI from 1.61 to 1.21; on CoreMark it adds 17\,\% (2.23 to 2.62 CoreMark/MHz
+with 2\,KB caches).
+
+\subsection{Memory system}
+
+Both caches are direct mapped with 16-byte lines and flip-flop arrays (2\,KB
+each by default, 512 bytes in the layout). The D-cache is write-through with
+no allocation on a store miss and a four-entry write buffer. Addresses with
+bit~31 set are cacheable; everything else is a single uncached access, which
+is how memory-mapped I/O is reached. One AXI4-Lite master serves both caches
+with one read and one write outstanding. No read starts while the write
+buffer holds a store, so refills, uncached loads and the instruction refill
+after FENCE.I observe every older store; the formal proofs in
+Section~\ref{sec:formal} rely on and check that rule.
+
+\subsection{CSRs, traps and the retire port}
+
+Machine-mode CSRs with 64-bit mcycle and minstret, mcountinhibit, and four
+hardware performance counters (mispredictions, branches, I-cache refills,
+D-cache refills). Misaligned accesses trap; there is no PMP, no debug trigger
+module and no interrupt support. Every retired instruction is reported on a
+RISC-V Formal Interface (RVFI) port, which the testbenches and riscv-formal
+use; synthesis removes it in the layout.
+
+\subsection{Design choices and what they cost}
+
+\begin{itemize}
+\item \textbf{Memory requests only when they cannot be cancelled.} A load or
+store leaves for memory at the end of EX, and only when EX advances and
+nothing older is trapping. So a request is never repeated or withdrawn, a
+store that was sent always commits, and the caches and bus need no cancel
+path. Exceptions, CSR writes and MRET wait for MEM, so loads, multiplies and
+CSR reads deliver their values there, one stage after EX: the one-cycle
+late-result stall.
+\item \textbf{Write-through D-cache with a write buffer.} No dirty lines, so no
+write-back on eviction and nothing to write back before a DMA reads memory; the
+four-entry buffer hides most store latency. Every store still goes to the
+bus, and a full buffer stalls the pipeline; the formal proofs and a directed
+test cover exactly that case.
+\item \textbf{Flip-flop cache arrays.} They need no memory compiler or macro
+placement, but 13,640 of the layout's 16,877
+flip-flops sit in arrays that are written rarely and clocked every cycle:
+the reason the clock was 94\,\% of the power (Section~\ref{sec:lowpower}).
+\item \textbf{Small, fixed-latency divider; pipelined multiplier.} A radix-2
+divider (32 cycles) is small; the two-stage multiplier
+keeps one multiply per cycle at 100\,MHz, although its first stage is still
+at the end of the worst timing path.
+\end{itemize}
+
+\section{Verification}
+
+\subsection{Strategy}
+
+The core is checked in nine layers, each aimed at the bugs the previous one
+misses (Table~\ref{tab:layers}). Two ideas run through all of them. First, a
+single independent reference: Spike, configured to the same ISA subset, with
+every remaining difference listed in the specification. Second, the
+verification itself is tested: before a passing result is trusted, planted
+bugs must make it fail.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{3.3cm}L p{3.6cm}@{}}
+\toprule
+Layer & What & Result \\
+\midrule
+1 Unit & per-block testbenches with their own models: exhaustive decoder encodings, every shift amount, MUL/DIV corners, 771,941 checks & 4 of 4 \\
+2 Directed & self-checking assembly for forwarding, load-use, MUL/DIV, branches, the memory system, counters, traps, late results as addresses, mstatus & 9 of 9, plus 3 core-specific \\
+3 ISA & riscv-tests; riscv-arch-test via RISCOF & 63 (+3 by design); 63 of 63 \\
+4 Lockstep & every retired instruction against Spike's commit log: PC, instruction, result, memory address and data, traps & 74 of 75 \\
+5 Random & own generator and riscv-dv, each program validated on Spike & 1,000 of 1,000 \\
+6 UVM & pyuvm on cocotb and Verilator, AXI agent with random stalls, Spike scoreboard, coverage model & 419 of 422; 100\,\% of 756 bins \\
+7 Formal & riscv-formal; memory-system proofs; equivalence miters & 57 of 57; proved; 10 of 10 \\
+8 Mutation & hand-made bugs; scripted random mutants & 18 of 18; 93 of 100 \\
+9 Gate level & the routed netlist in simulation & 75 of 75; 63 of 63 \\
+\bottomrule
+\end{tabularx}
+\caption{Verification layers.}
+\label{tab:layers}
+\end{table}
+
+\subsection{Simulation}
+
+The system testbench drives rv\_top through an AXI4-Lite memory model that can
+hold back every ready and valid with a set probability, and checks the
+master's side of the handshake rules every cycle. It also keeps a shadow
+register file built from the RVFI trace and stops a run if a reported source
+operand differs from the architectural value, a retired PC is not its
+predecessor's next PC, or x0 is reported written. These checks were added
+after a planted bug (operands going stale while a divide waits) passed every
+architectural test: the result was still right, so only the trace showed it.
+
+Every suite runs in several configurations: with and without caches, with and
+without the predictor, with four-line caches that evict constantly, and with
+AXI stall rates from 30 to 80\,\%. Random programs come from two independent
+generators: a custom one (ALU, memory, branches, MUL/DIV corners, legal and
+illegal CSR accesses, traps) and riscv-dv's Python generator, whose programs
+are first run on Spike and rejected if they are not valid on this platform.
+
+\subsection{UVM testbench and coverage}
+
+The UVM layer uses only free tools: pyuvm on cocotb 2.1 with Verilator 5.046.
+An AXI agent responds with random stalls and checks protocol; an RVFI monitor
+feeds a scoreboard that compares every retired instruction with Spike. The
+coverage model has 758 bins: every instruction and register, ALU and MUL/DIV
+operand classes, branch direction, each exception cause, each CSR, a
+read-after-write matrix of producer, consumer and distance, and
+microarchitectural events (stalls, each forwarding path, cache hits and
+misses, write-buffer occupancy, predictor outcomes, AXI latencies). Random
+stimulus and the existing tests reached 94.7\,\%; two new directed tests
+closed the rest, and two AXI
+bins are waived as unreachable with the reason (one of them is proved
+unreachable in Section~\ref{sec:formal}). Six of the planted bugs were run
+through this testbench before its result was trusted; all six fail it.
+
+\subsection{Formal verification}
+\label{sec:formal}
+
+\textbf{riscv-formal.} The core alone, with every value it reads from outside
+free in every cycle (instruction words, load data, wait states), is checked
+by riscv-formal's 57 checks: all 37 instructions, register-file consistency,
+PC continuity, uniqueness, causality, liveness, both bus checks and cover.
+The multiplier and divider are replaced by riscv-formal's stand-in functions
+(their arithmetic is checked exhaustively at corners and randomly by the unit
+testbench), and the branch predictor's output is left free, so the proofs
+hold for any prediction. ABC's bmc3 solves each instruction check in about 30
+seconds where an SMT solver had not finished in 20 minutes. Every check passes
+at depth 20 except the register check, which passes at depth 15 after 5 hours.
+
+\textbf{Memory-system proofs.} The AXI master, the D-cache and the I-cache
+are proved for every reachable state: the master keeps the AXI valid rules
+and never reads while a store is in flight or buffered; for one symbolic
+address, every load returns that address's program-order value through hits,
+refills, evictions and buffered writes; the I-cache keeps the FENCE.I
+contract. The cache proofs are 4-inductive with helper invariants written in
+the RTL under a define; both failures on the way were unreachable states,
+each fixed with an invariant, not a design change.
+
+\textbf{Equivalence.} Template miters run this core and ultraembedded's
+independent RV32IM riscv\_core on the same short program with symbolic
+constants, registers and opcodes, and prove that both store the same value:
+load-use, x0, register file, all ALU, branch, load/store, jump and MUL/DIV
+operations, including the division corner cases. Each miter has a negative
+twin that must fail, and fails exactly at the check cycle, so none is vacuous.
+
+\subsection{Testing the tests}
+
+Eighteen hand-made bugs (forwarding priority, a missing load-use stall, a
+store not killed by a trap, cache tag and refill errors, a read overtaking the
+write buffer, FENCE.I not flushing, and others) are each applied to a copy of
+the RTL. All 18 are caught by simulation and 16 by the proofs; the two that
+the proofs miss sit in parts the proofs abstract on purpose. The first run
+left two alive, which led to a new memory-system test.
+
+A scripted campaign then mutates the RTL blindly (arithmetic, relational,
+logical and bitwise operators, negations and constants) at 100 sites drawn
+with a fixed seed. On the final RTL 93 of 100 are killed; each of the 7
+survivors is explained in the report: three cannot change behaviour (for
+example a field nothing reads) and four only cost cycles (predictor updates,
+which EX repairs). Each campaign found real test gaps: decoder mutants that only
+the unit tests catch, which the campaign did not run yet, a trap entry that left
+interrupts enabled with no handler reading mstatus, a performance-counter
+write that hit all four counters, and a store hitting the cache while the
+write buffer is full, which no test produced until a new directed case did.
+
+\subsection{Bugs found}
+
+The bug log records 31 entries with symptom, the layer that caught it, root
+cause and fix. Some representative ones:
+\begin{itemize}
+\item Writing the low half of minstret when it held \texttt{0xFFFFFFFF} also
+bumped the high half: the increment's carry reached the untouched half
+(found in review against Spike).
+\item mcountinhibit was missing, so minstret kept counting when software
+stopped it (riscv-tests, Spike lockstep).
+\item The proofs of the caches would have passed with no properties at all:
+the SystemVerilog-to-Verilog converter drops immediate assertions by default.
+Caught by testing the converter on a small module first; every proof now
+also has planted bugs that must fail it.
+\item The first negative-control run reported every bug as caught because
+every mutant failed to build (a path with a space); a build error now counts
+as an error, never a kill.
+\end{itemize}
+
+\section{Performance}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Configuration & CoreMark/MHz & loop kernel CPI \\
+\midrule
+2\,KB caches, predictor & 2.62 & 1.21 \\
+2\,KB caches, no predictor & 2.23 & 1.61 \\
+512-byte caches (layout), predictor & 1.83 & \\
+512-byte caches, no predictor & 1.56 & \\
+\bottomrule
+\end{tabular}
+\caption{CoreMark (2K performance run, 10 iterations, GCC 14.2 \texttt{-O2}) and
+a loop kernel. Simulation results, far shorter than the 10\,s CoreMark asks
+for: not certified scores. CoreMark's list, matrix and state CRCs match the
+reference values in every run.}
+\end{table}
+
+\section{Physical design}
+
+\subsection{Flow}
+
+The layout top, rv\_chip, is rv\_top with 512-byte caches (so the flip-flop
+arrays fit in a laptop's memory during routing), the predictor on and only
+clock, reset and the AXI port as pins. The RTL goes through sv2v into
+OpenROAD-flow-scripts (Yosys synthesis, OpenROAD floorplan to routing) in its
+official Docker image, with KLayout for DRC and LVS. One clock at 10\,ns, the
+AXI port constrained against a virtual clock with 20\,\% of the period on each
+side.
+
+\subsection{sky130hd result}
+
+The first run missed 10\,ns by 0.051\,ns with nine slew violations: the
+repair steps aimed at exactly zero slack on estimated wires, and detailed
+routing and extraction took a little more. Repairing with margin (setup
++0.2\,ns, slew and capacitance 20\,\% under their limits) closed it for
+0.8\,\% more area.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Clock & 10\,ns (100\,MHz), typical corner (tt, 25\,$^\circ$C, 1.8\,V) \\
+Setup / hold & worst slack +0.258\,ns / +0.453\,ns, no violations \\
+Slew, capacitance, fanout & 0 violations \\
+Cells & 45,675; 16,877 flip-flops, 13,640 of them in arrays \\
+Area & 852,922\um$^2$ of cells, die 1.86\,mm$^2$ \\
+Signoff & KLayout DRC 0 violations; LVS netlists match \\
+Worst path & WB destination register, forwarding compare, operand mux, multiplier stage 1 \\
+\bottomrule
+\end{tabular}
+\caption{The baseline sky130hd layout.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.46\textwidth]{figures/layout_sky130hd.jpg}\hfill
+\includegraphics[width=0.46\textwidth]{figures/congestion_sky130hd.jpg}
+\caption{The routed sky130hd layout (left) and its routing congestion after
+global routing (right; red is demand close to capacity).}
+\end{figure}
+
+\subsection{asap7 comparison}
+
+The same RTL and flow on asap7, a predictive 7\,nm research PDK, at ten times
+the frequency: 1\,GHz closes with +36.7\,ps setup slack in 13,530\um$^2$ of
+cells (1/63 of sky130hd) and 1/28 of the energy per cycle at the default
+activity. asap7 has no enable flip-flop, so each of the 13,640 array
+flip-flops becomes a flip-flop plus enable logic (102,952 cells). Its DRC deck
+ran out of memory and it has no LVS deck, so it is a comparison, not a
+signoff. Here the worst path is different: from the instruction in EX
+through branch resolution to the predictor's BTB tag write.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.42\textwidth]{figures/layout_asap7.jpg}
+\caption{The routed asap7 layout, about 185\um{} square.}
+\end{figure}
+
+\subsection{Gate-level simulation}
+
+The routed netlist, the one LVS matches against the GDS, runs in the same
+testbench with every standard cell as a zero-delay model written from the
+Liberty file. It passes the riscv-tests, directed and hw tests (75 of 75,
+3 skipped by design),
+riscv-arch-test 63 of 63, and CoreMark with exactly the RTL's 5,458,226 timed
+cycles: synthesis, buffering, clock-tree insertion and repair kept the
+function.
+
+\section{Low power}
+\label{sec:lowpower}
+
+\subsection{Measuring on a real workload}
+
+Power is measured from CoreMark itself. The routed netlist runs one CoreMark
+iteration in gate-level simulation; markers written by CoreMark at the start
+and end of its timed region bracket 545,590 cycles, and the testbench records
+the switching activity of every net between them in a SAIF file. OpenROAD's
+report\_power reads it with the routed parasitics: 194,137 pins get their
+activity from the simulation and 2 do not (a first attempt left 30\,\% unannotated: Verilator omits
+underscore-prefixed net names from traces unless told otherwise).
+
+The baseline uses 151.8\,mW, and 94\,\% of it is the clock: 75.9\,mW in the
+flip-flops' clock pins and 66.2\,mW in the clock tree, against 9.7\,mW of
+logic. Most flip-flops are in the cache and predictor arrays, which are
+written rarely but clocked every cycle. So the clock was the target.
+
+\subsection{Changes}
+
+\begin{enumerate}
+\item \textbf{Clock gating, inferred in synthesis.} Every group of at least
+four flip-flops that share a clock and an enable gets a latch-based
+integrated clock gate (sky130\_fd\_sc\_hd\_\_dlclkp) instead of its enable
+logic. The RTL keeps describing enable flip-flops, so every simulation,
+proof and miter above sees the same design; gating exists only in the
+netlist, and gate-level simulation with a model of the gate checks it.
+Gating everything missed 10\,ns: the pipeline registers' enables come from
+the stall logic, which is deep, and a gate's enable must settle before the
+clock edge. So the core's own flip-flops are excluded and everything around
+it (the cache arrays, write buffer, fill logic and bus interface: most of the
+flip-flops, with simple enables) is gated.
+\item \textbf{Operand isolation in the multiplier.} Its inputs are held at
+zero unless a multiply is in EX, so the two partial-product arrays no longer
+switch with every other instruction's operands, and its pipeline register
+loads only for a multiply.
+\item \textbf{Fetch:} checked, nothing to change. The I-cache registers the
+fetch address and the core holds it during a stall, so the arrays see no new
+address while stalled.
+\end{enumerate}
+
+\subsection{What the clock tree did to the saving}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}Lrrrrrr@{}}
+\toprule
+Layout & Power (mW) & $\mu$J/iter. & Flip-flops & Clock net & Area (\um$^2$) & Setup slack \\
+\midrule
+Baseline & 151.84 & 828.4 & 75.94 & 66.18 & 852,922 & +0.258\,ns \\
+Everything gated (cg) & 111.00 & 605.6 & 6.57 & 95.30 & 880,660 & $-$0.247\,ns \\
+Outside the core + isolation (lp) & 132.79 & 724.5 & 28.83 & 94.66 & 891,056 & $-$0.037\,ns \\
+As lp, no sink clustering (lp3) & \textbf{64.65} & \textbf{352.7} & 28.78 & 26.64 & 759,293 & +0.154\,ns \\
+\midrule
+Control: baseline, no clustering & 176.11 & 960.8 & 76.03 & 90.33 & 881,251 & +0.290\,ns \\
+\bottomrule
+\end{tabularx}
+\caption{Power running CoreMark at 10\,ns (all columns in mW except energy,
+area and slack; logic is 9.1--9.8\,mW in every row).}
+\label{tab:power}
+\end{table}
+
+The first gated layouts saved far less than the flip-flop numbers promised:
+gating removed most of the flip-flops' clock power, but the clock network
+grew from 66 to 95\,mW. The clock-tree log explained it: with sink clustering
+on, as the flow sets it by default, clock-tree synthesis split the 113 inferred
+clock gates into 7,415 copies, one per cluster of a few flip-flops, and every
+copy is itself clocked every cycle. Building the tree without sink clustering
+keeps each gate one cell, with a buffer tree behind it that toggles only
+while the gate is open. The clock network drops to 26.6\,mW and the whole
+design to 64.65\,mW: 57\,\% less power and energy than the baseline at the
+same frequency and the same cycle count.
+
+A control layout checks where the saving comes from: the baseline with only
+the clock tree changed (no sink clustering, nothing gated) uses 176.1\,mW,
+16\,\% \emph{more} than the baseline. A tree that reaches every flip-flop
+without clustering needs more buffering, and its clock network costs
+90.3\,mW. Building the tree this way pays off only together with the gates,
+which then stop whole subtrees while their flip-flops hold their values: the
+saving is the gating's. Operand isolation's share is small and cannot be
+separated in these numbers (logic power varies by about 0.6\,mW between
+layouts).
+
+The low-power layout also has 11\,\% less cell area, mostly because 10,120
+enable flip-flops became plain ones behind the gates (20 instead of
+30\um$^2$ each). The price is clock
+skew, 0.99\,ns instead of 0.21\,ns, because the tree is no longer built around
+balanced clusters (Figure~\ref{fig:cts}); hold is still met by 0.451\,ns and
+setup by 0.154\,ns, with no slew, capacitance or fanout violations, and
+KLayout's DRC finds 0 violations in its GDS.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.46\textwidth]{figures/clock_tree_sky130hd.png}\hfill
+\includegraphics[width=0.46\textwidth]{figures/clock_tree_lp3.png}
+\caption{Clock trees by insertion delay: the baseline's single balanced tree
+(left) and the low-power layout's, where each clock gate drives its own
+subtree (right).}
+\label{fig:cts}
+\end{figure}
+
+\subsection{Verifying the change}
+
+Every check of Section~3 was rerun on the changed RTL with the same results:
+unit, directed, ISA and arch tests, negative controls, Spike lockstep, 1,000
+random programs, the UVM testbench with full coverage, the equivalence miters
+and riscv-formal's four multiply checks. The mutation campaign ran again on
+the new RTL and found the write-buffer gap described above. The gated netlist
+passes the 75 gate-level tests and CoreMark with the same cycle count.
+
+\section{Limitations and next steps}
+
+\begin{itemize}
+\item Timing and power are signed off at the typical corner only: the
+platform as installed ships only the typical library.
+\item The caches are flip-flop arrays; a real design would use SRAM macros,
+which would change both the area and the power picture.
+\item The core takes no interrupts, and has no PMP, no debug module and no
+misaligned-access support (riscv-tests that need them are reported as skips
+with the reason). A follow-on SoC project adds timer and external interrupts
+in its own copy of the core.
+\item The register-consistency proof reached depth 15, not 20; formal checks
+do not cover CSR values, which simulation and Spike lockstep do.
+\item Possible improvements: a return address stack, a gshare predictor,
+critical-word-first refills, gating the core's own registers with enables
+moved earlier in the cycle.
+\end{itemize}
+
+\section{Reproducing the results}
+\label{sec:repro}
+
+Everything runs on Linux or WSL from the repository root. The scripts fetch
+pinned versions of the test suites and CoreMark and install the open-source
+tools into one removable directory.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{6.2cm}L@{}}
+\toprule
+Command & What \\
+\midrule
+\cmd{bash scripts/fetch\_deps.sh} & test suites, reference core, CoreMark (pinned) \\
+\cmd{bash scripts/install\_tools.sh} & Spike, RISCOF, formal and UVM tools \\
+\cmd{make all} & lint, unit, riscv-tests, directed and hw tests, CoreMark \\
+\cmd{make lockstep}, \cmd{make random} & Spike lockstep; 1,000 random programs \\
+\cmd{make compliance} & riscv-arch-test through RISCOF \\
+\cmd{make uvm} & UVM testbench and coverage (about 4 minutes) \\
+\cmd{make formal}, \cmd{make sva}, \cmd{make equiv} & formal checks (hours), memory proofs, miters \\
+\cmd{make negctl}, \cmd{make mutation} & planted bugs; mutation campaign (about an hour) \\
+\cmd{make pnr} & sky130hd layout (about an hour, Docker) \\
+\cmd{make gl}, \cmd{make gl-coremark} & gate-level simulation \\
+\cmd{make gl-power} & power from CoreMark's switching activity \\
+\bottomrule
+\end{tabularx}
+\caption{Commands. The repository's README and docs/ give the details,
+results/ holds the report of every run quoted here, and docs/bug\_log.md and
+docs/timing\_log.md record every bug and every place-and-route run.}
+\end{table}
+
+\section*{Tools and references}
+\small
+RISC-V ISA manuals (unprivileged and privileged); Spike; riscv-tests;
+riscv-arch-test and RISCOF; riscv-formal and SymbiYosys; Yosys and ABC;
+Verilator; cocotb, pyuvm and cocotb-coverage; riscv-dv; ultraembedded's
+riscv core; OpenROAD-flow-scripts and OpenROAD; KLayout; SkyWater sky130 and
+ASAP7 PDKs; EEMBC CoreMark.
+
+\end{document}

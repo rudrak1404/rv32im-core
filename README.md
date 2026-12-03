@@ -22,21 +22,23 @@ Unless a row says otherwise, results are for the system configuration: core,
 | riscv-arch-test 3.10.0 through RISCOF (I, M, Zifencei, privilege) | 63 of 63 pass, signatures match Spike |
 | Lockstep with Spike (directed + riscv-tests) | 74 of 75 match per instruction; 1 known spec difference (tselect) |
 | Random programs vs Spike, AXI slave stalling 40 % of the time | 1,000 of 1,000 match, 409,709 instructions, 0 mismatches |
-| UVM testbench (pyuvm on cocotb + Verilator; make uvm): directed, riscv-tests, 300 random and 44 riscv-dv programs over 3 configurations and 3 AXI stall rates | 419 of 422 programs pass, 182,242 instructions compared with Spike, 0 failures (the 3 others are the riscv-tests above) |
+| UVM testbench (pyuvm on cocotb + Verilator; make uvm): directed, riscv-tests, 300 random and 44 riscv-dv programs over 3 configurations and 3 AXI stall rates | 419 of 422 programs pass, 182,442 instructions compared with Spike, 0 failures (the 3 others are the riscv-tests above) |
 | Functional coverage (cocotb-coverage, 758 bins) | 100 % of 756 bins; 2 bins waived as unreachable (docs/verification_plan.md) |
 | Other configurations: no caches, no predictor, 64-byte caches, AXI stalls of 30-80 % | riscv-tests, directed and core-specific tests all pass in each |
 | Negative controls (injected bugs) | 18 of 18 caught (10 pipeline, 8 predictor/cache/bus) |
 | Performance (tests/perf/loop_sum.S) | CPI 1.61 without the predictor, 1.21 with it (25 % fewer cycles); the caches add about 1 % |
 | CoreMark (EEMBC, 2K performance run, 10 iterations, GCC 14.2 -O2; make coremark). Not a certified score: a simulation is far shorter than the 10 s CoreMark asks for | 2.62 CoreMark/MHz with 2 KB caches (2.23 without the predictor: the predictor adds 17 %); 1.83 with the 512-byte caches of the layout (1.56 without the predictor). List, matrix and state CRCs match CoreMark's reference values in every run |
-| Formal: riscv-formal on the core (make formal) | 57 of 57 checks pass (results/formal_report.txt): all 37 instructions, PC continuity, uniqueness, causality, illegal instruction, liveness, hang, both bus checks and cover at depth 20, and the register check at depth 15 (5 hours; at depth 20 it has not finished in 7 hours) |
+| Formal: riscv-formal on the core (make formal) | 57 of 57 checks pass (results/formal_report.txt): all 37 instructions, PC continuity, uniqueness, causality, illegal instruction, liveness, hang, both bus checks and cover at depth 20, and the register check at depth 15 (5 hours; at depth 20 it has not finished in 7 hours). After week 7 changed the multiplier, its four checks were rerun and pass |
 | Formal: memory system (make sva) | Proved for every reachable state: the AXI4-Lite master keeps the AXI rules and never reads while a store is in flight or buffered; the D-cache returns every load's program-order value; the I-cache keeps the FENCE.I contract (both caches at 4 lines and at 2 KB) |
 | Planted bugs against the proofs | 16 of 18 caught (results/formal_mutants.txt); the 2 survivors are outside the proofs on purpose (divider arithmetic, CSR values) and simulation catches them |
 | Equivalence with ultraembedded's riscv_core (make equiv) | 10 of 10 template miters pass: ALU, branches, loads/stores, jumps, MUL/DIV with corner operands, register file, forwarding, x0, for every value of their symbolic inputs; all 10 negative controls fail as they must |
-| Scripted mutation campaign (make mutation) | 89 of 100 random single-operator mutants killed; all 11 survivors analysed: 6 equivalent, 4 performance only (predictor), 1 not observable (results/mutation_report.txt) |
+| Scripted mutation campaign (make mutation) | 93 of 100 random single-operator mutants killed; all 7 survivors analysed: 3 equivalent, 4 performance only (results/mutation_report.txt). The campaign found a real test gap (a store hitting a cached line with the write buffer full), closed by a new memsys case |
 | Generic synthesis (sv2v + Yosys, no cell library) | Core: 35,956 cells, about 6,900 flip-flops. With caches: 116,221 cells, about 46,000 flip-flops (cache arrays in flip-flops) |
 | Place and route on sky130hd (OpenROAD-flow-scripts; make pnr), 512-byte caches | Closed at 10 ns (100 MHz), typical corner: setup slack +0.258 ns, hold +0.453 ns, 0 slew, capacitance and fanout violations; 45,675 cells, 1.86 mm^2 die; KLayout DRC 0 violations, LVS netlists match (docs/physical_design.md) |
 | Comparison on asap7 (predictive 7 nm, not manufacturable; make pnr PLATFORM=asap7) | Closed at 1 GHz, typical corner: setup slack +36.7 ps, hold +28.3 ps, 0 slew, capacitance and fanout violations; 13,530 um^2 of cells (1/63 of sky130hd), 0.034 mm^2 die, 1/28 of the energy per cycle at default activity |
 | Gate-level simulation of the routed netlist (make gl, make gl-compliance, make gl-coremark) | riscv-tests, directed and hw tests 75 of 75 pass (3 skipped by design); riscv-arch-test 63 of 63, signatures match Spike; CoreMark passes its CRC checks with the same timed cycle count as the RTL (5,458,226 cycles, 1.83 CoreMark/MHz) |
+| Power running CoreMark (switching activity from gate-level simulation of the routed netlist; make gl-power) | Baseline layout 151.8 mW at 100 MHz, 94 % of it the clock |
+| Low power (week 7: clock gating inferred in synthesis outside the core, multiplier operand isolation, clock tree without sink clustering; docs/low_power.md) | 64.65 mW running CoreMark, 57 % less than the baseline, at the same 10 ns and cycle count; setup and hold met, 0 slew, capacitance and fanout violations, KLayout DRC 0 violations; 11 % less cell area. A control layout with the same clock tree and no gating uses 176.1 mW, so the saving is the gating's. The gated netlist passes make gl (75 of 75) and CoreMark; the changed RTL passes the simulation checks above, the equivalence miters and the multiply proofs again |
 
 The three riscv-tests that do not pass test features this core leaves out on
 purpose: misaligned access in hardware (ma_data), PMP (pmpaddr) and debug
@@ -53,7 +55,7 @@ From the repository root, in Linux or WSL:
 
     bash scripts/fetch_deps.sh     # riscv-tests, ultraembedded riscv, CoreMark (pinned)
     bash scripts/install_tools.sh  # Spike, RISCOF, formal and UVM tools into ~/riscv-tools
-    make all                       # lint, unit, isa, directed, hw
+    make all                       # lint, unit, isa, directed, hw, CoreMark, then the headline numbers
     make negctl                    # inject 18 bugs, check that each is caught
     make lockstep                  # directed + riscv-tests compared with Spike
     make random SEEDS=1000         # random programs compared with Spike
@@ -73,6 +75,16 @@ From the repository root, in Linux or WSL:
     make gl-compliance             # riscv-arch-test on the routed netlist
     make coremark ICACHE=512 DCACHE=512   # CoreMark on the RTL (seconds)
     make gl-coremark               # CoreMark on the routed netlist
+    make gl-power POWER_TAG=baseline   # power from CoreMark's switching activity
+    make pnr PNR_CONFIG=config_lowpower.mk PNR_VARIANT=lp3   # low-power layout
+    make gl gl-power PNR_VARIANT=lp3 POWER_TAG=lp3           # and its checks
+
+make all needs only Verilator, the RISC-V GCC and Python (no Spike), takes a
+few minutes, and ends with a summary: what it just ran (riscv-tests,
+directed and hw tests, CoreMark with the default 2 KB caches), then the
+headline line of every other report in results/ with the command that
+reruns it (make summary prints only that). docs/report/report.pdf is the
+project report (docs/report/report.tex; pdflatex, run twice).
 
 The tools go to ~/riscv-tools (about 300 MB, plus a few apt packages:
 device-tree-compiler, and what building Verilator needs). bash
