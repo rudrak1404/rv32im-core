@@ -2,15 +2,22 @@ name: ci
 
 on: [push, pull_request]
 
+# The jobs run in an Ubuntu 26.04 container: Verilator 5.032 and riscv64 gcc 14,
+# the tool versions the project is developed and verified with (the runner's own
+# Ubuntu 24.04 has Verilator 5.020, which rejects the predictor's reset loop).
 jobs:
   regression:
     runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
     steps:
-      - uses: actions/checkout@v4
       - name: Install tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y verilator gcc-riscv64-unknown-elf python3 make
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git make python3 \
+            verilator gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf
+      - uses: actions/checkout@v7
       - name: Fetch test suites
         run: bash scripts/fetch_deps.sh
       - name: Lint
