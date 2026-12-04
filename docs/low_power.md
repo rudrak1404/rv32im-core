@@ -3,8 +3,9 @@
 Result: the low-power layout (lp3) runs CoreMark at 64.65 mW against the
 baseline's 151.84 mW, 57 % less power and energy, at the same 10 ns and
 the same cycle count. It meets setup and hold with 0 slew, capacitance and
-fanout violations, 0 routing DRC errors, and 0 violations in KLayout's DRC
-on its GDS (16 minutes).
+fanout violations, 0 routing DRC errors, 0 violations in KLayout's DRC on
+its GDS (16 minutes), and KLayout's LVS finds its layout and netlist the
+same circuit (4 hours 16 minutes): the same signoff as the baseline.
 
 The baseline layout (sky130hd, 512-byte caches, 10 ns) uses 151.8 mW
 running CoreMark, and about 94 % of that is the clock: the flip-flops'

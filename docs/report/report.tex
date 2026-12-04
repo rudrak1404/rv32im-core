@@ -65,7 +65,7 @@ Testing the tests & 18 of 18 hand-made bugs caught; 93 of 100 random mutants kil
 Performance & 2.62 CoreMark/MHz with 2\,KB caches, 1.83 with the 512-byte caches of the layout (simulation, not a certified score) \\
 Layout, sky130hd & 100\,MHz at the typical corner, setup slack +0.258\,ns, hold +0.453\,ns; 1.86\,mm$^2$; KLayout DRC 0, LVS match \\
 Gate-level netlist & 75 of 75 tests, riscv-arch-test 63 of 63, CoreMark with the RTL's exact cycle count \\
-Power, running CoreMark & 151.8\,mW baseline; 64.65\,mW low-power layout (57\,\% less), timing met \\
+Power, running CoreMark & 151.8\,mW baseline; 64.65\,mW low-power layout (57\,\% less), timing met, DRC 0, LVS match \\
 \bottomrule
 \end{tabularx}
 \caption{Headline results. Section~\ref{sec:repro} lists the command for each.}
@@ -492,8 +492,8 @@ enable flip-flops became plain ones behind the gates (20 instead of
 30\um$^2$ each). The price is clock
 skew, 0.99\,ns instead of 0.21\,ns, because the tree is no longer built around
 balanced clusters (Figure~\ref{fig:cts}); hold is still met by 0.451\,ns and
-setup by 0.154\,ns, with no slew, capacitance or fanout violations, and
-KLayout's DRC finds 0 violations in its GDS.
+setup by 0.154\,ns, with no slew, capacitance or fanout violations; KLayout's
+DRC finds 0 violations in its GDS, and LVS matches its layout to its netlist.
 
 \begin{figure}[H]
 \centering
